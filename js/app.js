@@ -1,5 +1,5 @@
 import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=16';
-import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=28';
+import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=30';
 import { uid, todayISO, defaultState, initDateInputs, formatCurrency, calcTradePnl } from './utils.js?v=16';
 import { getAvailableBalance, getDailyPnl } from './analytics.js?v=16';
 import {
@@ -209,8 +209,6 @@ class App {
     content.querySelector('#btn-empty-trade')?.addEventListener('click', () => this.openTradeModal());
     content.querySelector('#btn-withdraw')?.addEventListener('click', () => this.openCashModal('withdrawal'));
     content.querySelector('#btn-deposit')?.addEventListener('click', () => this.openCashModal('deposit'));
-    content.querySelector('#btn-withdraw-day')?.addEventListener('click', () => this.openCashModal('withdrawal', this.ctx.date));
-    content.querySelector('#btn-deposit-day')?.addEventListener('click', () => this.openCashModal('deposit', this.ctx.date));
     content.querySelectorAll('.btn-delete-cash').forEach(btn => {
       btn.addEventListener('click', () => this.deleteTransfer(btn.dataset.id));
     });
@@ -219,6 +217,12 @@ class App {
     });
     content.querySelectorAll('.btn-delete-trade').forEach(btn => {
       btn.addEventListener('click', () => this.deleteTrade(btn.dataset.id));
+    });
+
+    content.querySelector('#btn-toggle-filters')?.addEventListener('click', () => {
+      const panel = content.querySelector('.filters');
+      const open = panel.classList.toggle('is-open');
+      content.querySelector('#btn-toggle-filters').setAttribute('aria-expanded', open ? 'true' : 'false');
     });
 
     content.querySelector('#btn-apply-filters')?.addEventListener('click', () => {

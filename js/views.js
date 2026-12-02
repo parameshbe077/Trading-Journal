@@ -312,10 +312,13 @@ function emptyTrades() {
 function renderTrades(state, filters = {}) {
   const filtered = filterTrades(state.trades, filters);
   const sorted = [...filtered].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const activeFilters = [filters.from, filters.to, filters.symbol, filters.setup, filters.direction, filters.result].filter(Boolean).length;
 
   return `
     <div class="trades-page">
     <div class="filters card" style="padding:14px">
+      <button type="button" class="btn btn-secondary btn-sm filters-toggle" id="btn-toggle-filters" aria-expanded="false">Filters${activeFilters ? ` · ${activeFilters}` : ''}</button>
+      <div class="filters-fields">
       ${dateInputHtml('filter-from', filters.from || '')}
       ${dateInputHtml('filter-to', filters.to || '')}
       <input type="text" id="filter-symbol" value="${escapeHtml(filters.symbol || '')}" placeholder="Eg: Nifty" />
@@ -334,6 +337,7 @@ function renderTrades(state, filters = {}) {
         <option value="loss" ${filters.result === 'loss' ? 'selected' : ''}>Losses</option>
       </select>
       <button type="button" class="btn btn-secondary btn-sm" id="btn-apply-filters">Apply</button>
+      </div>
     </div>
     <p class="trades-count text-muted">${sorted.length} trade${sorted.length !== 1 ? 's' : ''}</p>
     <div class="trades-scroll">
@@ -417,17 +421,6 @@ function renderJournal(state, selectedDate) {
 
     <div class="section mt-16">
       <div class="card-header">
-        <span class="section-title" style="margin:0">Money on ${formatDate(date)}</span>
-        <div class="balance-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-withdraw-day">Withdraw</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-deposit-day">Deposit</button>
-        </div>
-      </div>
-      ${renderTransferList((state.transfers || []).filter(flow => flow.date === date), state.settings, 'No deposits or withdrawals this day.')}
-    </div>
-
-    <div class="section mt-16">
-      <div class="card-header">
         <span class="section-title" style="margin:0">Trades on ${formatDate(date)}</span>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-add-trade-day">+ Add Trade</button>
       </div>
@@ -483,7 +476,6 @@ function renderCalendar(state, year, month) {
   }
 
   const monthPnl = getMonthlyPnlFromDaily(daily, y, m);
-  const noTradeThisMonth = countNoTradeDays(state.dailyLogs, state.trades, `${y}-${String(m + 1).padStart(2, '0')}`);
   const monthHolidays = holidaysInMonth(y, m);
 
   const weeks = Math.ceil((firstDay + totalDays) / 7);
@@ -520,7 +512,6 @@ function renderCalendar(state, year, month) {
             </li>`).join('')}
         </ul>
       </div>` : '<p class="cal-note text-muted">No NSE trading holidays this month.</p>'}
-    <p class="cal-note text-muted">Days marked Holiday are NSE closures. Days marked Off had no trades. ${noTradeThisMonth} no-trade day${noTradeThisMonth === 1 ? '' : 's'} this month.</p>
     </div>
   `;
 }
