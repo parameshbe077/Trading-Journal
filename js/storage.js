@@ -162,6 +162,7 @@ function migrate(data) {
     rules: data.rules?.length ? data.rules : base.rules,
     trades: data.trades ?? [],
     dailyLogs: data.dailyLogs ?? [],
+    transfers: Array.isArray(data.transfers) ? data.transfers : [],
   };
 }
 

@@ -86,6 +86,8 @@ export const SETUPS = [
 
 export const MARKETS = ['Stocks', 'Options', 'Futures', 'Forex', 'Crypto', 'Other'];
 
+export const MISTAKES = ['Late entry', 'Early exit', 'Oversized', 'Revenge'];
+
 export const DEFAULT_RULES = [
   { id: 'rule-1', text: 'Only trade pre-defined setups', active: true },
   { id: 'rule-2', text: 'Risk max 1% per trade', active: true },
@@ -101,6 +103,7 @@ export function defaultSettings() {
     currencySymbol: '₹',
     dailyLossLimit: 0,
     maxTradesPerDay: 0,
+    monthlyProfitTarget: 0,
     riskPerTradePct: 0,
   };
 }
@@ -112,6 +115,7 @@ export function defaultState() {
     rules: DEFAULT_RULES.map(r => ({ ...r })),
     trades: [],
     dailyLogs: [],
+    transfers: [],
   };
 }
 

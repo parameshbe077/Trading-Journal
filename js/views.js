@@ -1,13 +1,14 @@
 import {
   formatCurrency, formatDate, formatTime, formatPct, escapeHtml,
-  calcTradePnl, calcTradePoints, todayISO, MOODS, SETUPS, MARKETS, uid, parseNum,
+  calcTradePnl, calcTradePoints, todayISO, monthKey, MOODS, SETUPS, MARKETS, MISTAKES, uid, parseNum,
   dateInputHtml,
-} from './utils.js';
+} from './utils.js?v=16';
 import {
   getStats, getDailyStats, getDailyPnl, getCumulativePnl, getSetupStats,
   getRulesCompliance, getStreak, getTodayPnl, getThisWeekPnl, getThisMonthPnl,
-  getTradesForDate, filterTrades, getAvailableBalance,
-} from './analytics.js';
+  getTradesForDate, filterTrades, getAvailableBalance, getAccountEquity, getMaxDrawdown,
+  getMistakeStats, countNoTradeDays,
+} from './analytics.js?v=16';
 import { destroyCharts, renderEquityChart, renderDailyPnlChart, renderSetupChart, renderWinLossChart } from './charts.js';
 
 const ICONS = {
@@ -122,6 +123,43 @@ export function renderPage(page, state, ctx = {}, user = null) {
   return (renderers[page] || renderers.dashboard)();
 }
 
+function sortedTransfers(flows) {
+  return [...(flows || [])].sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')));
+}
+
+function renderTransferList(flows, settings, emptyText) {
+  const rows = sortedTransfers(flows);
+  if (!rows.length) {
+    return `<p class="text-muted card" style="padding:24px;text-align:center">${emptyText}</p>`;
+  }
+  return `<div class="card cash-list">${rows.map(flow => {
+    const outgoing = flow.type === 'withdrawal';
+    return `<div class="cash-row">
+      <div>
+        <strong>${outgoing ? 'Withdrawal' : 'Deposit'}</strong>
+        <span class="text-muted"> ${formatDate(flow.date)}</span>
+        ${flow.note ? `<div class="stat-sub">${escapeHtml(flow.note)}</div>` : ''}
+      </div>
+      <div class="cash-row-right">
+        <span class="td-mono ${outgoing ? 'text-loss' : 'text-profit'}">${outgoing ? '−' : '+'}${formatCurrency(flow.amount, settings)}</span>
+        <button type="button" class="btn btn-ghost btn-sm btn-delete-cash" data-id="${flow.id}">Delete</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderTransferSection(flows, settings) {
+  if (!flows.length) return '';
+  return `
+    <div class="section">
+      <div class="card-header">
+        <span class="section-title" style="margin:0">Deposits & Withdrawals</span>
+      </div>
+      ${renderTransferList(sortedTransfers(flows).slice(0, 8), settings, '')}
+    </div>
+  `;
+}
+
 function renderDashboard(state) {
   const { trades, settings, dailyLogs, rules } = state;
   const stats = getStats(trades, settings);
@@ -130,23 +168,43 @@ function renderDashboard(state) {
   const monthPnl = getThisMonthPnl(trades);
   const compliance = getRulesCompliance(dailyLogs, rules);
   const streak = getStreak(trades);
-  const { balance, startingBalance, totalPnl: allTimePnl } = getAvailableBalance(settings, trades);
+  const noTradeMonth = countNoTradeDays(dailyLogs, trades, monthKey());
+  const flows = state.transfers || [];
+  const { balance, startingBalance, deposited, withdrawn } = getAvailableBalance(settings, trades, flows);
   const recent = [...trades].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 5);
-  const cum = getCumulativePnl(trades);
-  const equityData = cum.length
-    ? cum.map((c, i) => ({ label: formatDate(c.date), value: settings.accountSize + c.cumulative }))
-    : [{ label: 'Start', value: settings.accountSize }];
+  const equityData = getAccountEquity(settings, trades);
+  const balanceParts = [
+    `Starting: ${formatCurrency(startingBalance, settings)}`,
+  ];
+  if (deposited) balanceParts.push(`Deposited: ${formatCurrency(deposited, settings)}`);
+  if (withdrawn) balanceParts.push(`Withdrawn: ${formatCurrency(withdrawn, settings)}`);
 
   const dailyLimitPct = settings.dailyLossLimit
     ? Math.min(100, Math.abs(Math.min(0, todayPnl)) / settings.dailyLossLimit * 100)
     : 0;
+  const todayCount = getTradesForDate(trades, todayISO()).length;
+  const lossHit = settings.dailyLossLimit > 0 && todayPnl <= -settings.dailyLossLimit;
+  const tradesHit = settings.maxTradesPerDay > 0 && todayCount >= settings.maxTradesPerDay;
+  const limitNotes = [];
+  if (lossHit) limitNotes.push(`Today's loss has reached your daily limit of ${formatCurrency(settings.dailyLossLimit, settings)}.`);
+  if (tradesHit) limitNotes.push(`You have logged ${todayCount} trades today. Your limit is ${settings.maxTradesPerDay}.`);
+  const monthTarget = settings.monthlyProfitTarget || 0;
+  const monthPct = monthTarget > 0 ? Math.min(100, Math.max(0, (monthPnl / monthTarget) * 100)) : 0;
+  const drawdown = getMaxDrawdown(settings, trades);
 
   return `
+    ${limitNotes.length ? `<div class="limit-banner">${limitNotes.map(note => `<p>${note}</p>`).join('')}</div>` : ''}
     <div class="balance-card">
-      <div class="balance-main">
-        <div class="stat-label">Available Balance</div>
-        <div class="balance-value ${pnlClass(balance - startingBalance)}">${formatCurrency(balance, settings)}</div>
-        <div class="stat-sub">Starting: ${formatCurrency(startingBalance, settings)} · P&L: ${formatCurrency(allTimePnl, settings)}</div>
+      <div class="balance-top">
+        <div class="balance-main">
+          <div class="stat-label">Available Balance</div>
+          <div class="balance-value neutral">${formatCurrency(balance, settings)}</div>
+          <div class="stat-sub">${balanceParts.join(' · ')}</div>
+        </div>
+        <div class="balance-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-withdraw">Withdraw</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-deposit">Deposit</button>
+        </div>
       </div>
     </div>
 
@@ -154,7 +212,7 @@ function renderDashboard(state) {
       <div class="stat-card">
         <div class="stat-label">Today P&L</div>
         <div class="stat-value ${pnlClass(todayPnl)}">${formatCurrency(todayPnl, settings)}</div>
-        <div class="stat-sub">Limit: ${formatCurrency(settings.dailyLossLimit, settings)}</div>
+        <div class="stat-sub">Limit: ${formatCurrency(settings.dailyLossLimit, settings)}${settings.maxTradesPerDay ? ` · ${todayCount}/${settings.maxTradesPerDay} trades` : ''}</div>
         <div class="compliance-bar"><div class="compliance-fill" style="width:${dailyLimitPct}%;background:var(--loss)"></div></div>
       </div>
       <div class="stat-card">
@@ -164,6 +222,8 @@ function renderDashboard(state) {
       <div class="stat-card">
         <div class="stat-label">This Month</div>
         <div class="stat-value ${pnlClass(monthPnl)}">${formatCurrency(monthPnl, settings)}</div>
+        <div class="stat-sub">${noTradeMonth} no-trade day${noTradeMonth === 1 ? '' : 's'}${monthTarget ? ` · Target ${formatCurrency(monthTarget, settings)}` : ''}</div>
+        ${monthTarget ? `<div class="compliance-bar"><div class="compliance-fill" style="width:${monthPct}%;background:var(--profit)"></div></div>` : ''}
       </div>
       <div class="stat-card">
         <div class="stat-label">All-Time P&L</div>
@@ -174,7 +234,10 @@ function renderDashboard(state) {
 
     <div class="grid-2">
       <div class="card">
-        <div class="card-header"><span class="card-title">Equity Curve</span></div>
+        <div class="card-header">
+          <span class="card-title">Equity Curve</span>
+          <span class="stat-sub" style="margin:0">Max drawdown ${formatCurrency(drawdown, settings)}</span>
+        </div>
         <div class="chart-container"><canvas id="chart-equity"></canvas></div>
       </div>
       <div class="card">
@@ -189,15 +252,16 @@ function renderDashboard(state) {
             <div class="stat-value neutral">${stats.profitFactor === Infinity ? '∞' : stats.profitFactor.toFixed(2)}</div>
           </div>
           <div class="stat-card" style="background:var(--bg-elevated)">
-            <div class="stat-label">Avg R</div>
-            <div class="stat-value ${pnlClass(stats.avgR)}">${stats.avgR.toFixed(2)}R</div>
+            <div class="stat-label">Avg Points</div>
+            <div class="stat-value ${pnlClass(stats.avgPoints)}">${formatPoints(stats.avgPoints)}</div>
+            <div class="stat-sub">Win ${formatPoints(stats.avgWinPoints)} · Loss ${formatPoints(stats.avgLossPoints)}</div>
           </div>
           <div class="stat-card" style="background:var(--bg-elevated)">
             <div class="stat-label">Rules Followed</div>
             <div class="stat-value ${compliance.rate >= 80 ? 'profit' : compliance.rate >= 50 ? 'neutral' : 'loss'}">${compliance.rate.toFixed(0)}%</div>
           </div>
         </div>
-        ${streak.count > 0 ? `<p class="stat-sub mt-16">${streak.count}-day ${streak.type} streak</p>` : ''}
+        ${streak.count > 0 ? `<p class="stat-sub mt-16">${streak.count}-day ${streak.type} streak. No-trade days are skipped.</p>` : '<p class="stat-sub mt-16">No-trade days are skipped in win and loss streaks.</p>'}
       </div>
     </div>
 
@@ -208,6 +272,7 @@ function renderDashboard(state) {
       </div>
       ${recent.length ? renderTradesList(recent, settings) : emptyTrades()}
     </div>
+    ${renderTransferSection(flows, settings)}
     <script type="application/json" id="chart-data-equity">${JSON.stringify(equityData)}</script>
   `;
 }
@@ -271,6 +336,7 @@ function renderJournal(state, selectedDate) {
   const log = state.dailyLogs.find(l => l.date === date);
   const dayTrades = getTradesForDate(state.trades, date);
   const dayPnl = getDailyPnl(state.trades, date);
+  const noTrade = !!log?.noTrade && !dayTrades.length;
   const activeRules = state.rules.filter(r => r.active);
 
   const ruleChecksHtml = activeRules.map(rule => {
@@ -294,8 +360,18 @@ function renderJournal(state, selectedDate) {
       </div>
       <div class="form-group">
         <label>Day P&L</label>
-        <div class="stat-value ${pnlClass(dayPnl)}" style="font-size:1.25rem;padding-top:8px">${formatCurrency(dayPnl, state.settings)}</div>
+        <div id="day-pnl-value" class="stat-value ${noTrade ? 'neutral' : pnlClass(dayPnl)}" style="font-size:1.25rem;padding-top:8px">${noTrade ? 'No trade' : formatCurrency(dayPnl, state.settings)}</div>
       </div>
+    </div>
+
+    <div class="card no-trade-card">
+      ${dayTrades.length
+        ? '<p class="field-hint" style="margin:0">This day has trades, so it cannot be marked as a no-trade day.</p>'
+        : `<label class="checkbox-item" style="margin-bottom:0">
+            <input type="checkbox" id="no-trade-day" ${noTrade ? 'checked' : ''} />
+            <span>No trade day</span>
+          </label>
+          <p class="field-hint">Sitting out is not a win or a loss. The calendar marks the day, and streaks skip it.</p>`}
     </div>
 
     <div class="grid-2">
@@ -328,12 +404,23 @@ function renderJournal(state, selectedDate) {
 
     <div class="section mt-16">
       <div class="card-header">
+        <span class="section-title" style="margin:0">Money on ${formatDate(date)}</span>
+        <div class="balance-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-withdraw-day">Withdraw</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-deposit-day">Deposit</button>
+        </div>
+      </div>
+      ${renderTransferList((state.transfers || []).filter(flow => flow.date === date), state.settings, 'No deposits or withdrawals this day.')}
+    </div>
+
+    <div class="section mt-16">
+      <div class="card-header">
         <span class="section-title" style="margin:0">Trades on ${formatDate(date)}</span>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-add-trade-day">+ Add Trade</button>
       </div>
       ${dayTrades.length
         ? renderTradesList(dayTrades, state.settings)
-        : '<p class="text-muted card" style="padding:24px;text-align:center">No trades logged for this day.</p>'}
+        : `<p id="day-trades-empty" class="text-muted card" style="padding:24px;text-align:center">${noTrade ? 'Marked as a no-trade day.' : 'No trades logged for this day.'}</p>`}
     </div>
   `;
 }
@@ -354,24 +441,30 @@ function renderCalendar(state, year, month) {
   for (let d = 1; d <= totalDays; d++) {
     const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const pnl = daily[iso]?.pnl;
+    const hasCash = (state.transfers || []).some(flow => flow.date === iso);
+    const noTrade = pnl === undefined && (state.dailyLogs || []).some(log => log.date === iso && log.noTrade);
     const isFuture = iso > today;
     const isToday = iso === today;
     const cls = [
       isFuture ? 'future' : '',
       isToday ? 'today' : '',
+      noTrade ? 'no-trade-day' : '',
       pnl > 0 ? 'profit-day' : pnl < 0 ? 'loss-day' : '',
     ].filter(Boolean).join(' ');
 
     const pnlLabel = pnl !== undefined
       ? `<span class="day-pnl ${pnlClass(pnl)}">${pnl >= 0 ? '+' : ''}${Math.round(pnl)}</span>`
-      : '';
+      : noTrade
+        ? '<span class="day-off">Off</span>'
+        : '';
 
     cells += `<button type="button" class="cal-day ${cls}" data-date="${iso}" ${isFuture ? 'disabled' : ''}>
-      <span class="day-num">${d}</span>${pnlLabel}
+      <span class="day-num">${d}${hasCash ? '<span class="day-cash" title="Deposit or withdrawal"></span>' : ''}</span>${pnlLabel}
     </button>`;
   }
 
   const monthPnl = getMonthlyPnlFromDaily(daily, y, m);
+  const noTradeThisMonth = countNoTradeDays(state.dailyLogs, state.trades, `${y}-${String(m + 1).padStart(2, '0')}`);
 
   return `
     <div class="card calendar-card">
@@ -392,7 +485,7 @@ function renderCalendar(state, year, month) {
         ${cells}
       </div>
     </div>
-    <p class="text-muted mt-16" style="font-size:0.875rem">Tap a day to open journal & trades.</p>
+    <p class="text-muted mt-16" style="font-size:0.875rem">Tap a day to open the journal. Days marked Off had no trades. ${noTradeThisMonth} no-trade day${noTradeThisMonth === 1 ? '' : 's'} this month.</p>
   `;
 }
 
@@ -415,6 +508,7 @@ function renderAnalytics(state) {
   }));
   const cum = getCumulativePnl(trades);
   const equityData = cum.map(c => ({ label: formatDate(c.date), value: c.cumulative }));
+  const mistakes = getMistakeStats(trades);
 
   return `
     <div class="stats-grid">
@@ -423,9 +517,11 @@ function renderAnalytics(state) {
       <div class="stat-card"><div class="stat-label">Avg Loss</div><div class="stat-value loss">${formatCurrency(stats.avgLoss, settings)}</div></div>
       <div class="stat-card"><div class="stat-label">Expectancy</div><div class="stat-value ${pnlClass(stats.expectancy)}">${formatCurrency(stats.expectancy, settings)}</div></div>
       <div class="stat-card"><div class="stat-label">Profit Factor</div><div class="stat-value neutral">${stats.profitFactor === Infinity ? '∞' : stats.profitFactor.toFixed(2)}</div></div>
+      <div class="stat-card"><div class="stat-label">Avg Points</div><div class="stat-value ${pnlClass(stats.avgPoints)}">${formatPoints(stats.avgPoints)}</div><div class="stat-sub">Win ${formatPoints(stats.avgWinPoints)} · Loss ${formatPoints(stats.avgLossPoints)}</div></div>
+      <div class="stat-card"><div class="stat-label">Max Drawdown</div><div class="stat-value loss">${formatCurrency(getMaxDrawdown(settings, trades), settings)}</div></div>
       <div class="stat-card"><div class="stat-label">Best Trade</div><div class="stat-value profit">${formatCurrency(stats.bestTrade, settings)}</div></div>
       <div class="stat-card"><div class="stat-label">Worst Trade</div><div class="stat-value loss">${formatCurrency(stats.worstTrade, settings)}</div></div>
-      <div class="stat-card"><div class="stat-label">Avg R-Multiple</div><div class="stat-value ${pnlClass(stats.avgR)}">${stats.avgR.toFixed(2)}R</div></div>
+      <div class="stat-card"><div class="stat-label">No-trade Days</div><div class="stat-value neutral">${countNoTradeDays(state.dailyLogs, trades)}</div><div class="stat-sub">Not counted as wins or losses</div></div>
     </div>
 
     <div class="grid-2">
@@ -467,6 +563,23 @@ function renderAnalytics(state) {
         </table>
       </div>
     </div>` : ''}
+
+    <div class="section card">
+      <div class="card-header"><span class="card-title">Mistake Cost</span></div>
+      ${mistakes.length ? `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mistake</th><th>Trades</th><th>Total P&L</th></tr></thead>
+          <tbody>
+            ${mistakes.map(row => `<tr>
+              <td>${escapeHtml(row.mistake)}</td>
+              <td>${row.count}</td>
+              <td class="td-mono ${pnlClass(row.pnl)}">${formatCurrency(row.pnl, settings)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : '<p class="text-muted">Tag a mistake on a trade to see which one costs the most.</p>'}
+    </div>
 
     <script type="application/json" id="chart-data-equity">${JSON.stringify(equityData)}</script>
     <script type="application/json" id="chart-data-daily">${JSON.stringify(dailyChartData)}</script>
@@ -534,6 +647,7 @@ function renderSettings(state, user = null) {
           <div class="form-group">
             <label for="account-size">Account Size</label>
             <input type="number" id="account-size" value="${s.accountSize}" min="0" step="any" />
+            <p class="field-hint">Starting capital. Withdrawals and deposits are recorded on the dashboard and are not trading P&L.</p>
           </div>
           <div class="form-group">
             <label for="currency-symbol">Currency Symbol</label>
@@ -543,12 +657,17 @@ function renderSettings(state, user = null) {
         <div class="form-row cols-2">
           <div class="form-group">
             <label for="daily-loss-limit">Daily Loss Limit</label>
-            <input type="number" id="daily-loss-limit" value="${s.dailyLossLimit}" min="0" step="50" />
+            <input type="number" id="daily-loss-limit" value="${s.dailyLossLimit}" min="0" step="any" />
           </div>
           <div class="form-group">
             <label for="max-trades">Max Trades / Day</label>
             <input type="number" id="max-trades" value="${s.maxTradesPerDay}" min="0" max="50" />
           </div>
+        </div>
+        <div class="form-group">
+          <label for="month-target">Monthly Profit Target</label>
+          <input type="number" id="month-target" value="${s.monthlyProfitTarget || 0}" min="0" step="any" />
+          <p class="field-hint">Dashboard shows how much of this month's goal you have reached.</p>
         </div>
         <div class="form-group">
           <label for="risk-pct">Default Risk Per Trade (%)</label>
@@ -647,9 +766,16 @@ export function tradeFormHtml(trade = null, defaultDate = null) {
           </select>
         </div>
         <div class="form-group">
-          <label for="trade-quantity">Quantity *</label>
-          <input type="number" id="trade-quantity" value="${t.quantity ?? ''}" min="0" step="any" required />
+          <label for="trade-mistake">Mistake</label>
+          <select id="trade-mistake">
+            <option value="">None</option>
+            ${MISTAKES.map(m => `<option value="${m}" ${t.mistake === m ? 'selected' : ''}>${m}</option>`).join('')}
+          </select>
         </div>
+      </div>
+      <div class="form-group">
+        <label for="trade-quantity">Quantity *</label>
+        <input type="number" id="trade-quantity" value="${t.quantity ?? ''}" min="0" step="any" required />
       </div>
       <div class="form-row cols-2">
         <div class="form-group">
@@ -709,6 +835,41 @@ export function bindTradePoints(form) {
   update();
 }
 
+export function cashFormHtml(type, settings, balance, defaultDate = null) {
+  const withdrawal = type === 'withdrawal';
+  return `
+    <form id="cash-form" class="trade-form">
+      <p class="field-hint" style="margin-top:0">Available balance: ${formatCurrency(balance, settings)}</p>
+      <div class="form-group">
+        <label for="cash-date">Date *</label>
+        ${dateInputHtml('cash-date', defaultDate || todayISO(), `max="${todayISO()}" required`)}
+      </div>
+      <div class="form-group">
+        <label for="cash-amount">Amount *</label>
+        <input type="number" id="cash-amount" min="0.01" step="any" required />
+      </div>
+      <div class="form-group">
+        <label for="cash-note">Note</label>
+        <input type="text" id="cash-note" maxlength="120" placeholder="${withdrawal ? 'e.g. Personal withdrawal' : 'e.g. Added capital'}" />
+      </div>
+      <p class="field-hint">${withdrawal
+        ? 'This lowers your available balance. It is not counted as a trading loss.'
+        : 'This raises your available balance. It is not counted as trading profit.'}</p>
+    </form>
+  `;
+}
+
+export function parseCashForm(form, type) {
+  return {
+    id: uid(),
+    type,
+    date: form.querySelector('#cash-date').value,
+    amount: parseNum(form.querySelector('#cash-amount').value),
+    note: form.querySelector('#cash-note').value.trim(),
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export function parseTradeForm(form, existingId = null) {
   const entryPrice = parseNum(form.querySelector('#trade-entry').value);
   const exitPrice = parseNum(form.querySelector('#trade-exit').value);
@@ -721,6 +882,7 @@ export function parseTradeForm(form, existingId = null) {
     market: form.querySelector('#trade-market').value,
     direction,
     setup: form.querySelector('#trade-setup').value,
+    mistake: form.querySelector('#trade-mistake').value,
     quantity: parseNum(form.querySelector('#trade-quantity').value),
     entryPrice,
     exitPrice,

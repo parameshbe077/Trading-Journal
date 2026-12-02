@@ -532,6 +532,17 @@ body {
   margin-bottom: 6px;
 }
 
+.card .stats-grid .stat-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.card .stats-grid .stat-label {
+  min-height: 2.5em;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
 .stat-value {
   font-size: 1.5rem;
   font-weight: 700;
@@ -560,6 +571,54 @@ body {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
+}
+
+.balance-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.balance-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cash-list { padding: 4px 16px; }
+
+.cash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cash-row:last-child { border-bottom: none; }
+
+.cash-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cal-day .day-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.day-cash {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
 }
 
 @media (max-width: 639px) {
@@ -882,6 +941,24 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
 
 .cal-day.profit-day { background: var(--profit-muted); }
 .cal-day.loss-day { background: var(--loss-muted); }
+.cal-day.no-trade-day { background: var(--bg-elevated); }
+
+.cal-day .day-off {
+  font-size: 0.625rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1;
+}
+
+.no-trade-card {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.no-trade-card .field-hint {
+  margin-top: 6px;
+  margin-bottom: 0;
+}
 
 @media (max-width: 767px) {
   .calendar-card {
@@ -986,6 +1063,18 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
   border-radius: 999px;
   transition: width 0.4s ease;
 }
+
+.limit-banner {
+  background: var(--loss-muted);
+  border: 1px solid var(--loss);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.limit-banner p + p { margin-top: 6px; }
 
 /* Empty state */
 .empty-state {

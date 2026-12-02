@@ -1,4 +1,4 @@
-import { calcTradePnl, calcRMultiple, parseNum, monthKey } from './utils.js';
+import { calcTradePnl, calcTradePoints, calcRMultiple, parseNum, monthKey, formatDate } from './utils.js';
 
 export function getTradesForDate(trades, date) {
   return trades.filter(t => t.date === date);
@@ -22,7 +22,7 @@ export function getStats(trades, settings) {
     return {
       totalPnl: 0, winRate: 0, avgWin: 0, avgLoss: 0, profitFactor: 0,
       totalTrades: 0, wins: 0, losses: 0, breakeven: 0,
-      avgR: 0, bestTrade: 0, worstTrade: 0, expectancy: 0,
+      avgR: 0, avgPoints: 0, avgWinPoints: 0, avgLossPoints: 0, bestTrade: 0, worstTrade: 0, expectancy: 0,
     };
   }
 
@@ -36,6 +36,15 @@ export function getStats(trades, settings) {
   const grossLoss = Math.abs(losses.reduce((a, b) => a + b, 0));
 
   const rs = trades.map(t => calcRMultiple(t, settings));
+  const winPoints = [];
+  const lossPoints = [];
+  const points = trades.map(t => {
+    const pts = calcTradePoints(t.entryPrice, t.exitPrice, t.direction || 'long');
+    const pnl = calcTradePnl(t);
+    if (pnl > 0) winPoints.push(pts);
+    else if (pnl < 0) lossPoints.push(pts);
+    return pts;
+  });
 
   return {
     totalPnl,
@@ -48,6 +57,9 @@ export function getStats(trades, settings) {
     losses: losses.length,
     breakeven: breakeven.length,
     avgR: rs.reduce((a, b) => a + b, 0) / rs.length,
+    avgPoints: points.reduce((a, b) => a + b, 0) / points.length,
+    avgWinPoints: winPoints.length ? winPoints.reduce((a, b) => a + b, 0) / winPoints.length : 0,
+    avgLossPoints: lossPoints.length ? lossPoints.reduce((a, b) => a + b, 0) / lossPoints.length : 0,
     bestTrade: Math.max(...pnls),
     worstTrade: Math.min(...pnls),
     expectancy: totalPnl / trades.length,
@@ -116,6 +128,13 @@ export function getRulesCompliance(dailyLogs, rules) {
   };
 }
 
+export function countNoTradeDays(logs, trades, prefix = '') {
+  const traded = new Set((trades || []).map(t => t.date));
+  return (logs || []).filter(log => (
+    log?.noTrade && log.date && !traded.has(log.date) && (!prefix || String(log.date).startsWith(prefix))
+  )).length;
+}
+
 export function getStreak(trades) {
   const daily = getDailyStats(trades);
   const dates = Object.keys(daily).sort().reverse();
@@ -169,11 +188,67 @@ export function getTodayPnl(trades) {
   return getDailyPnl(trades, today);
 }
 
-export function getAvailableBalance(settings, trades) {
+export function sumTransfers(flows, type) {
+  return (flows || [])
+    .filter(flow => flow.type === type)
+    .reduce((sum, flow) => sum + parseNum(flow.amount), 0);
+}
+
+export function getAvailableBalance(settings, trades, flows = []) {
   const totalPnl = trades.reduce((sum, t) => sum + calcTradePnl(t), 0);
+  const deposited = sumTransfers(flows, 'deposit');
+  const withdrawn = sumTransfers(flows, 'withdrawal');
   return {
-    balance: (settings?.accountSize ?? 0) + totalPnl,
+    balance: (settings?.accountSize ?? 0) + totalPnl + deposited - withdrawn,
     startingBalance: settings?.accountSize ?? 0,
     totalPnl,
+    deposited,
+    withdrawn,
   };
+}
+
+export function getMaxDrawdown(settings, trades) {
+  let peak = parseNum(settings?.accountSize);
+  let value = peak;
+  let maxDd = 0;
+  const ordered = [...(trades || [])]
+    .filter(trade => trade.date)
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  for (const trade of ordered) {
+    value += calcTradePnl(trade);
+    if (value > peak) peak = value;
+    const drop = peak - value;
+    if (drop > maxDd) maxDd = drop;
+  }
+  return maxDd;
+}
+
+export function getMistakeStats(trades) {
+  const map = {};
+  for (const trade of trades || []) {
+    if (!trade.mistake) continue;
+    if (!map[trade.mistake]) map[trade.mistake] = { mistake: trade.mistake, count: 0, pnl: 0 };
+    map[trade.mistake].count++;
+    map[trade.mistake].pnl += calcTradePnl(trade);
+  }
+  return Object.values(map).sort((a, b) => a.pnl - b.pnl);
+}
+
+export function getAccountEquity(settings, trades) {
+  const events = trades
+    .map(trade => ({
+      sort: `${trade.date || ''}T${trade.time || '00:00'}`,
+      date: trade.date,
+      delta: calcTradePnl(trade),
+    }))
+    .filter(event => event.date)
+    .sort((a, b) => a.sort.localeCompare(b.sort));
+
+  let value = parseNum(settings?.accountSize);
+  if (!events.length) return [{ label: 'Start', value }];
+
+  return events.map(event => {
+    value += event.delta;
+    return { label: formatDate(event.date), value };
+  });
 }

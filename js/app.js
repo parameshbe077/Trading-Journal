@@ -1,6 +1,7 @@
-import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js';
-import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, NAV_ITEMS } from './views.js?v=7';
-import { uid, todayISO, defaultState, initDateInputs } from './utils.js';
+import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=16';
+import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=16';
+import { uid, todayISO, defaultState, initDateInputs, formatCurrency, calcTradePnl } from './utils.js?v=16';
+import { getAvailableBalance, getDailyPnl } from './analytics.js?v=16';
 import {
   watchAuth, signOutUser, authScreenHtml, verifyEmailScreenHtml, forgotPasswordHtml,
   bindAuthScreen, bindVerifyScreen, bindForgotPasswordScreen, needsEmailVerification, getCurrentUser,
@@ -206,6 +207,13 @@ class App {
     });
 
     content.querySelector('#btn-empty-trade')?.addEventListener('click', () => this.openTradeModal());
+    content.querySelector('#btn-withdraw')?.addEventListener('click', () => this.openCashModal('withdrawal'));
+    content.querySelector('#btn-deposit')?.addEventListener('click', () => this.openCashModal('deposit'));
+    content.querySelector('#btn-withdraw-day')?.addEventListener('click', () => this.openCashModal('withdrawal', this.ctx.date));
+    content.querySelector('#btn-deposit-day')?.addEventListener('click', () => this.openCashModal('deposit', this.ctx.date));
+    content.querySelectorAll('.btn-delete-cash').forEach(btn => {
+      btn.addEventListener('click', () => this.deleteTransfer(btn.dataset.id));
+    });
     content.querySelectorAll('.btn-edit-trade').forEach(btn => {
       btn.addEventListener('click', () => this.openTradeModal(btn.dataset.id));
     });
@@ -227,6 +235,10 @@ class App {
 
     content.querySelector('#journal-date')?.addEventListener('change', e => {
       this.navigate('journal', { date: e.target.value });
+    });
+    content.querySelector('#no-trade-day')?.addEventListener('change', e => {
+      const date = content.querySelector('#journal-date')?.value || this.ctx.date;
+      this.setNoTradeDay(date, e.target.checked);
     });
 
     content.querySelector('#btn-save-journal')?.addEventListener('click', () => this.saveJournal());
@@ -324,6 +336,45 @@ class App {
     this.editingTradeId = null;
   }
 
+  openCashModal(type, defaultDate = null) {
+    this.cashType = type;
+    const flows = this.state.transfers || [];
+    const { balance } = getAvailableBalance(this.state.settings, this.state.trades, flows);
+    const title = type === 'withdrawal' ? 'Withdraw' : 'Deposit';
+    this.openModal(
+      title,
+      cashFormHtml(type, this.state.settings, balance, defaultDate),
+      `<button type="button" class="btn btn-secondary" id="modal-cancel">Cancel</button>
+       <button type="button" class="btn btn-primary" id="modal-save-cash">${title}</button>`
+    );
+    document.getElementById('modal-cancel').onclick = () => this.closeModal();
+    document.getElementById('modal-save-cash').onclick = () => this.saveTransfer();
+  }
+
+  saveTransfer() {
+    const form = document.getElementById('cash-form');
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const entry = parseCashForm(form, this.cashType);
+    if (!entry.date || entry.amount <= 0) { form.reportValidity(); return; }
+    if (!this.state.transfers) this.state.transfers = [];
+    this.state.transfers.push(entry);
+    this.persist();
+    this.closeModal();
+    this.toast(entry.type === 'withdrawal' ? 'Withdrawal saved' : 'Deposit saved');
+    this.navigate(this.page, this.ctx);
+  }
+
+  deleteTransfer(id) {
+    const entry = (this.state.transfers || []).find(flow => flow.id === id);
+    if (!entry) return;
+    const label = entry.type === 'withdrawal' ? 'withdrawal' : 'deposit';
+    if (!confirm(`Delete this ${label}?`)) return;
+    this.state.transfers = this.state.transfers.filter(flow => flow.id !== id);
+    this.persist();
+    this.toast('Removed');
+    this.navigate(this.page, this.ctx);
+  }
+
   openTradeModal(tradeId = null, defaultDate = null) {
     const trade = tradeId ? this.state.trades.find(t => t.id === tradeId) : null;
     this.editingTradeId = tradeId;
@@ -345,6 +396,9 @@ class App {
     if (!form.checkValidity()) { form.reportValidity(); return; }
 
     const trade = parseTradeForm(form, this.editingTradeId);
+    const limitWarning = this.tradeLimitWarning(trade);
+    if (limitWarning && !confirm(`${limitWarning}\n\nSave this trade anyway?`)) return;
+
     if (this.editingTradeId) {
       const idx = this.state.trades.findIndex(t => t.id === this.editingTradeId);
       if (idx >= 0) {
@@ -355,11 +409,28 @@ class App {
       this.state.trades.push(trade);
     }
 
+    const dayLog = this.state.dailyLogs.find(l => l.date === trade.date);
+    if (dayLog?.noTrade) dayLog.noTrade = false;
+
     const wasEdit = !!this.editingTradeId;
     this.persist();
     this.closeModal();
     this.toast(wasEdit ? 'Trade updated' : 'Trade saved');
     this.navigate(this.page, this.ctx);
+  }
+
+  tradeLimitWarning(trade) {
+    const { settings } = this.state;
+    const others = this.state.trades.filter(t => t.date === trade.date && t.id !== trade.id);
+    const messages = [];
+    if (!this.editingTradeId && settings.maxTradesPerDay > 0 && others.length >= settings.maxTradesPerDay) {
+      messages.push(`This would be trade ${others.length + 1} on this day. Your limit is ${settings.maxTradesPerDay}.`);
+    }
+    const dayPnl = others.reduce((sum, item) => sum + calcTradePnl(item), 0) + calcTradePnl(trade);
+    if (settings.dailyLossLimit > 0 && dayPnl <= -settings.dailyLossLimit) {
+      messages.push(`This day's loss would reach ${formatCurrency(dayPnl, settings)}, past your daily limit of ${formatCurrency(settings.dailyLossLimit, settings)}.`);
+    }
+    return messages.join('\n\n');
   }
 
   deleteTrade(id) {
@@ -368,6 +439,50 @@ class App {
     this.persist();
     this.toast('Trade deleted', 'error');
     this.navigate(this.page, this.ctx);
+  }
+
+  setNoTradeDay(date, noTrade) {
+    if (!date) return;
+    const hasTrades = this.state.trades.some(t => t.date === date);
+    if (noTrade && hasTrades) {
+      this.toast('Remove this day\'s trades before marking it as a no-trade day', 'error');
+      const box = this.els.content.querySelector('#no-trade-day');
+      if (box) box.checked = false;
+      return;
+    }
+
+    const idx = this.state.dailyLogs.findIndex(l => l.date === date);
+    if (idx >= 0) {
+      this.state.dailyLogs[idx] = {
+        ...this.state.dailyLogs[idx],
+        noTrade,
+        updatedAt: new Date().toISOString(),
+      };
+    } else if (noTrade) {
+      this.state.dailyLogs.push({
+        id: uid(),
+        date,
+        noTrade: true,
+        ruleChecks: {},
+        mood: '',
+        preMarket: '',
+        postMarket: '',
+        lessons: '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    this.persist();
+    const pnlEl = this.els.content.querySelector('#day-pnl-value');
+    if (pnlEl) {
+      const pnl = getDailyPnl(this.state.trades, date);
+      pnlEl.textContent = noTrade ? 'No trade' : formatCurrency(pnl, this.state.settings);
+      pnlEl.className = `stat-value ${noTrade || pnl === 0 ? 'neutral' : pnl > 0 ? 'profit' : 'loss'}`;
+    }
+    const emptyEl = this.els.content.querySelector('#day-trades-empty');
+    if (emptyEl) emptyEl.textContent = noTrade ? 'Marked as a no-trade day.' : 'No trades logged for this day.';
+    this.toast(noTrade ? 'Marked as a no-trade day' : 'No-trade day cleared');
   }
 
   saveJournal() {
@@ -386,6 +501,8 @@ class App {
       preMarket: this.els.content.querySelector('#pre-market').value.trim(),
       postMarket: this.els.content.querySelector('#post-market').value.trim(),
       lessons: this.els.content.querySelector('#lessons').value.trim(),
+      noTrade: !!this.els.content.querySelector('#no-trade-day')?.checked
+        && !this.state.trades.some(t => t.date === date),
       updatedAt: new Date().toISOString(),
     };
 
@@ -451,6 +568,7 @@ class App {
       currencySymbol: form.querySelector('#currency-symbol').value || '₹',
       dailyLossLimit: parseFloat(form.querySelector('#daily-loss-limit').value) || 0,
       maxTradesPerDay: parseInt(form.querySelector('#max-trades').value) || 0,
+      monthlyProfitTarget: parseFloat(form.querySelector('#month-target').value) || 0,
       riskPerTradePct: parseFloat(form.querySelector('#risk-pct').value) || 0,
     };
     this.persist();
