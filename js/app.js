@@ -168,6 +168,50 @@ class App {
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') this.closeModal();
     });
+
+    this.bindPullToRefresh();
+  }
+
+  bindPullToRefresh() {
+    const phone = window.matchMedia('(max-width: 1023px)');
+    let startY = 0;
+    let startX = 0;
+    let tracking = false;
+    let armed = false;
+
+    const atTop = (node) => {
+      let el = node instanceof Element ? node : null;
+      while (el && el !== document.body) {
+        const style = getComputedStyle(el);
+        if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+          return el.scrollTop <= 0;
+        }
+        el = el.parentElement;
+      }
+      return true;
+    };
+
+    document.addEventListener('touchstart', e => {
+      if (!phone.matches || this.els.modalBackdrop.classList.contains('open')) return;
+      const touch = e.touches[0];
+      startY = touch.clientY;
+      startX = touch.clientX;
+      tracking = atTop(e.target);
+      armed = false;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', e => {
+      if (!tracking) return;
+      const dy = e.touches[0].clientY - startY;
+      const dx = e.touches[0].clientX - startX;
+      armed = dy > 80 && dy > Math.abs(dx);
+    }, { passive: true });
+
+    document.addEventListener('touchend', () => {
+      if (tracking && armed) location.reload();
+      tracking = false;
+      armed = false;
+    }, { passive: true });
   }
 
   toggleSidebar(open) {
