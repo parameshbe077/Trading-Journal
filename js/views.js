@@ -91,8 +91,8 @@ function tradeCard(t, settings) {
       <div class="trade-card-meta">
         <span class="badge badge-${t.direction}">${t.direction}</span>
         ${resultBadge(pnl)}
-        <span>${formatDate(t.date)} ${formatTime(t.time)}</span>
-        <span>${escapeHtml(t.setup || '')}</span>
+        <span class="trade-card-when">${formatDate(t.date)} ${formatTime(t.time)}</span>
+        <span class="trade-card-setup">${escapeHtml(t.setup || '')}</span>
       </div>
       <div class="trade-card-actions">
         <button type="button" class="btn btn-secondary btn-sm btn-edit-trade" data-id="${t.id}">Edit</button>
@@ -383,7 +383,7 @@ function renderJournal(state, selectedDate) {
       ${dayTrades.length ? '' : `<div class="journal-off">
         <label class="checkbox-item">
           <input type="checkbox" id="no-trade-day" ${noTrade ? 'checked' : ''} />
-          <span>No trade day. Sitting out is not a win or a loss.</span>
+          <span>No trade day</span>
         </label>
       </div>`}
     </div>
@@ -467,10 +467,11 @@ function renderCalendar(state, year, month) {
       : holiday
         ? `<span class="day-holiday" title="${escapeHtml(holiday.name)}">Holiday</span>`
         : noTrade
-          ? '<span class="day-off">Off</span>'
+          ? '<span class="day-off">No trade</span>'
           : '';
 
-    cells += `<button type="button" class="cal-day ${cls}" data-date="${iso}" title="${holiday ? escapeHtml(holiday.name) : ''}" ${isFuture ? 'disabled' : ''}>
+    const title = holiday ? holiday.name : noTrade ? 'No trade day' : '';
+    cells += `<button type="button" class="cal-day ${cls}" data-date="${iso}" title="${escapeHtml(title)}" ${isFuture ? 'disabled' : ''}>
       <span class="day-num">${d}${hasCash ? '<span class="day-cash" title="Deposit or withdrawal"></span>' : ''}</span>${pnlLabel}
     </button>`;
   }
