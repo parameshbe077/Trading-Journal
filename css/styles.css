@@ -922,9 +922,19 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
 .cal-fold .calendar-card {
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   margin-bottom: 12px;
+}
+
+.holiday-pane {
+  flex: 0 0 132px;
+  height: 132px;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  overflow: hidden;
 }
 
 .cal-fold .calendar-grid {
@@ -939,19 +949,32 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
 }
 
 .cal-fold .holiday-list {
-  flex-shrink: 0;
-  margin-top: 0;
+  max-height: 100%;
+  min-height: 0;
+  align-self: flex-start;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 14px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
 }
 
 .cal-fold .holiday-list ul {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 8px 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .cal-note {
-  flex-shrink: 0;
-  margin-top: 8px;
+  margin: 0;
   font-size: 0.8125rem;
 }
 
@@ -1042,35 +1065,53 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
   font-size: 0.875rem;
 }
 
-.holiday-list {
-  margin-top: 16px;
+.holiday-list-label {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
-
-.holiday-list p { font-size: 0.875rem; margin-bottom: 8px; }
 
 .holiday-list ul {
   list-style: none;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 6px;
+  margin: 0;
+  min-width: 0;
 }
 
-.holiday-list li,
-.holiday-link {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-}
-
-.holiday-link {
-  border: none;
-  background: none;
-  padding: 0;
-  cursor: pointer;
+.holiday-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-muted);
+  border: 1px solid transparent;
+  border-left: 2px solid var(--accent);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
   font-family: inherit;
+  line-height: 1.2;
   text-align: left;
+  white-space: nowrap;
 }
 
-.holiday-link:hover { color: var(--accent); }
+button.holiday-chip { cursor: pointer; }
+button.holiday-chip:hover { border-color: var(--accent); }
+
+.holiday-chip-date {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+}
 
 .cal-day .day-off {
   font-size: 0.625rem;
@@ -1233,7 +1274,8 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
 /* Filters */
 .content:has(.trades-page),
 .content:has(.rules-page),
-.content:has(.fit-page) {
+.content:has(.fit-page),
+.content:has(.cal-fold) {
   overflow: hidden;
 }
 
@@ -1520,6 +1562,16 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
 }
 
 @media (max-width: 767px) {
+  .trades-page:has(.filters.is-open) {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .trades-page:has(.filters.is-open) .trades-scroll {
+    overflow: visible;
+    flex: none;
+  }
+
   .trades-page .filters {
     flex-direction: column;
     align-items: stretch;
@@ -1530,9 +1582,15 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
   .filters-fields { display: none; }
 
   .filters.is-open .filters-fields {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .filters.is-open #filter-symbol,
+  .filters.is-open #filter-setup,
+  .filters.is-open #btn-apply-filters {
+    grid-column: 1 / -1;
   }
 
   .filters.is-open input,

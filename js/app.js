@@ -1,5 +1,5 @@
 import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=16';
-import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=30';
+import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=32';
 import { uid, todayISO, defaultState, initDateInputs, formatCurrency, calcTradePnl } from './utils.js?v=16';
 import { getAvailableBalance, getDailyPnl } from './analytics.js?v=16';
 import {

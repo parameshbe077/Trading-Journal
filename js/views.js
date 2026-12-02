@@ -479,6 +479,7 @@ function renderCalendar(state, year, month) {
   const monthHolidays = holidaysInMonth(y, m);
 
   const weeks = Math.ceil((firstDay + totalDays) / 7);
+  const holidayDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
   return `
     <div class="cal-fold">
@@ -500,18 +501,20 @@ function renderCalendar(state, year, month) {
         ${cells}
       </div>
     </div>
+    <div class="holiday-pane">
     ${monthHolidays.length ? `
       <div class="holiday-list">
-        <p class="text-muted">NSE holidays this month</p>
+        <p class="holiday-list-label">NSE holidays</p>
         <ul>
-          ${monthHolidays.map(item => `
-            <li>
-              ${item.date > today
-                ? `<span>${formatDate(item.date)} — ${escapeHtml(item.name)}</span>`
-                : `<button type="button" class="holiday-link" data-date="${item.date}">${formatDate(item.date)} — ${escapeHtml(item.name)}</button>`}
-            </li>`).join('')}
+          ${monthHolidays.map(item => {
+            const chip = `<span class="holiday-chip-date">${holidayDate(item.date)}</span><span>${escapeHtml(item.name)}</span>`;
+            return `<li>${item.date > today
+              ? `<span class="holiday-chip">${chip}</span>`
+              : `<button type="button" class="holiday-chip holiday-link" data-date="${item.date}">${chip}</button>`}</li>`;
+          }).join('')}
         </ul>
       </div>` : '<p class="cal-note text-muted">No NSE trading holidays this month.</p>'}
+    </div>
     </div>
   `;
 }
