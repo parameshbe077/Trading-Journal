@@ -136,9 +136,9 @@ function renderTransferList(flows, settings, emptyText) {
   return `<div class="card cash-list">${rows.map(flow => {
     const outgoing = flow.type === 'withdrawal';
     return `<div class="cash-row">
-      <div>
+      <div class="cash-row-main">
         <strong>${outgoing ? 'Withdrawal' : 'Deposit'}</strong>
-        <span class="text-muted"> ${formatDate(flow.date)}</span>
+        <span class="cash-row-date">${formatDate(flow.date)}</span>
         ${flow.note ? `<div class="stat-sub">${escapeHtml(flow.note)}</div>` : ''}
       </div>
       <div class="cash-row-right">
