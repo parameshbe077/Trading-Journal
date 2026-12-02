@@ -1,5 +1,5 @@
 import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=16';
-import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=16';
+import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=18';
 import { uid, todayISO, defaultState, initDateInputs, formatCurrency, calcTradePnl } from './utils.js?v=16';
 import { getAvailableBalance, getDailyPnl } from './analytics.js?v=16';
 import {
@@ -273,7 +273,7 @@ class App {
       this.navigate('calendar', { calYear, calMonth });
     });
 
-    content.querySelectorAll('.cal-day[data-date]').forEach(btn => {
+    content.querySelectorAll('.cal-day[data-date], .holiday-link[data-date]').forEach(btn => {
       btn.addEventListener('click', () => this.navigate('journal', { date: btn.dataset.date }));
     });
 

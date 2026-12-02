@@ -10,6 +10,7 @@ import {
   getMistakeStats, countNoTradeDays,
 } from './analytics.js?v=16';
 import { destroyCharts, renderEquityChart, renderDailyPnlChart, renderSetupChart, renderWinLossChart } from './charts.js';
+import { getMarketHoliday, holidaysInMonth } from './holidays.js';
 
 const ICONS = {
   dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>',
@@ -191,9 +192,11 @@ function renderDashboard(state) {
   const monthTarget = settings.monthlyProfitTarget || 0;
   const monthPct = monthTarget > 0 ? Math.min(100, Math.max(0, (monthPnl / monthTarget) * 100)) : 0;
   const drawdown = getMaxDrawdown(settings, trades);
+  const todayHoliday = getMarketHoliday(todayISO());
 
   return `
     ${limitNotes.length ? `<div class="limit-banner">${limitNotes.map(note => `<p>${note}</p>`).join('')}</div>` : ''}
+    ${todayHoliday ? `<div class="holiday-banner">NSE is closed today for ${escapeHtml(todayHoliday.name)}.</div>` : ''}
     <div class="balance-card">
       <div class="balance-top">
         <div class="balance-main">
@@ -240,28 +243,31 @@ function renderDashboard(state) {
         </div>
         <div class="chart-container"><canvas id="chart-equity"></canvas></div>
       </div>
-      <div class="card">
+      <div class="card overview-card">
         <div class="card-header"><span class="card-title">Performance Overview</span></div>
-        <div class="stats-grid" style="margin-bottom:0">
-          <div class="stat-card" style="background:var(--bg-elevated)">
+        <div class="overview-grid">
+          <div class="overview-stat">
             <div class="stat-label">Win Rate</div>
             <div class="stat-value neutral">${stats.winRate.toFixed(1)}%</div>
+            <div class="stat-sub"></div>
           </div>
-          <div class="stat-card" style="background:var(--bg-elevated)">
+          <div class="overview-stat">
             <div class="stat-label">Profit Factor</div>
             <div class="stat-value neutral">${stats.profitFactor === Infinity ? '∞' : stats.profitFactor.toFixed(2)}</div>
+            <div class="stat-sub"></div>
           </div>
-          <div class="stat-card" style="background:var(--bg-elevated)">
+          <div class="overview-stat">
             <div class="stat-label">Avg Points</div>
             <div class="stat-value ${pnlClass(stats.avgPoints)}">${formatPoints(stats.avgPoints)}</div>
             <div class="stat-sub">Win ${formatPoints(stats.avgWinPoints)} · Loss ${formatPoints(stats.avgLossPoints)}</div>
           </div>
-          <div class="stat-card" style="background:var(--bg-elevated)">
+          <div class="overview-stat">
             <div class="stat-label">Rules Followed</div>
             <div class="stat-value ${compliance.rate >= 80 ? 'profit' : compliance.rate >= 50 ? 'neutral' : 'loss'}">${compliance.rate.toFixed(0)}%</div>
+            <div class="stat-sub"></div>
           </div>
         </div>
-        ${streak.count > 0 ? `<p class="stat-sub mt-16">${streak.count}-day ${streak.type} streak. No-trade days are skipped.</p>` : '<p class="stat-sub mt-16">No-trade days are skipped in win and loss streaks.</p>'}
+        <p class="overview-foot">${streak.count > 0 ? `${streak.count}-day ${streak.type} streak. ` : ''}No-trade days are skipped.</p>
       </div>
     </div>
 
@@ -337,6 +343,7 @@ function renderJournal(state, selectedDate) {
   const dayTrades = getTradesForDate(state.trades, date);
   const dayPnl = getDailyPnl(state.trades, date);
   const noTrade = !!log?.noTrade && !dayTrades.length;
+  const holiday = getMarketHoliday(date);
   const activeRules = state.rules.filter(r => r.active);
 
   const ruleChecksHtml = activeRules.map(rule => {
@@ -363,6 +370,8 @@ function renderJournal(state, selectedDate) {
         <div id="day-pnl-value" class="stat-value ${noTrade ? 'neutral' : pnlClass(dayPnl)}" style="font-size:1.25rem;padding-top:8px">${noTrade ? 'No trade' : formatCurrency(dayPnl, state.settings)}</div>
       </div>
     </div>
+
+    ${holiday ? `<div class="holiday-banner"><strong>Market holiday.</strong> NSE is closed for ${escapeHtml(holiday.name)}.</div>` : ''}
 
     <div class="card no-trade-card">
       ${dayTrades.length
@@ -443,28 +452,33 @@ function renderCalendar(state, year, month) {
     const pnl = daily[iso]?.pnl;
     const hasCash = (state.transfers || []).some(flow => flow.date === iso);
     const noTrade = pnl === undefined && (state.dailyLogs || []).some(log => log.date === iso && log.noTrade);
+    const holiday = getMarketHoliday(iso);
     const isFuture = iso > today;
     const isToday = iso === today;
     const cls = [
       isFuture ? 'future' : '',
       isToday ? 'today' : '',
-      noTrade ? 'no-trade-day' : '',
+      holiday && pnl === undefined ? 'holiday-day' : '',
+      noTrade && !holiday ? 'no-trade-day' : '',
       pnl > 0 ? 'profit-day' : pnl < 0 ? 'loss-day' : '',
     ].filter(Boolean).join(' ');
 
     const pnlLabel = pnl !== undefined
       ? `<span class="day-pnl ${pnlClass(pnl)}">${pnl >= 0 ? '+' : ''}${Math.round(pnl)}</span>`
-      : noTrade
-        ? '<span class="day-off">Off</span>'
-        : '';
+      : holiday
+        ? `<span class="day-holiday" title="${escapeHtml(holiday.name)}">Holiday</span>`
+        : noTrade
+          ? '<span class="day-off">Off</span>'
+          : '';
 
-    cells += `<button type="button" class="cal-day ${cls}" data-date="${iso}" ${isFuture ? 'disabled' : ''}>
+    cells += `<button type="button" class="cal-day ${cls}" data-date="${iso}" title="${holiday ? escapeHtml(holiday.name) : ''}" ${isFuture ? 'disabled' : ''}>
       <span class="day-num">${d}${hasCash ? '<span class="day-cash" title="Deposit or withdrawal"></span>' : ''}</span>${pnlLabel}
     </button>`;
   }
 
   const monthPnl = getMonthlyPnlFromDaily(daily, y, m);
   const noTradeThisMonth = countNoTradeDays(state.dailyLogs, state.trades, `${y}-${String(m + 1).padStart(2, '0')}`);
+  const monthHolidays = holidaysInMonth(y, m);
 
   return `
     <div class="card calendar-card">
@@ -485,7 +499,19 @@ function renderCalendar(state, year, month) {
         ${cells}
       </div>
     </div>
-    <p class="text-muted mt-16" style="font-size:0.875rem">Tap a day to open the journal. Days marked Off had no trades. ${noTradeThisMonth} no-trade day${noTradeThisMonth === 1 ? '' : 's'} this month.</p>
+    ${monthHolidays.length ? `
+      <div class="holiday-list">
+        <p class="text-muted">NSE holidays this month</p>
+        <ul>
+          ${monthHolidays.map(item => `
+            <li>
+              ${item.date > today
+                ? `<span>${formatDate(item.date)} — ${escapeHtml(item.name)}</span>`
+                : `<button type="button" class="holiday-link" data-date="${item.date}">${formatDate(item.date)} — ${escapeHtml(item.name)}</button>`}
+            </li>`).join('')}
+        </ul>
+      </div>` : '<p class="text-muted mt-16" style="font-size:0.875rem">No NSE trading holidays this month.</p>'}
+    <p class="text-muted mt-16" style="font-size:0.875rem">Days marked Holiday are NSE closures. Days marked Off had no trades. ${noTradeThisMonth} no-trade day${noTradeThisMonth === 1 ? '' : 's'} this month.</p>
   `;
 }
 

@@ -532,15 +532,49 @@ body {
   margin-bottom: 6px;
 }
 
-.card .stats-grid .stat-card {
+.overview-card {
   display: flex;
   flex-direction: column;
+  height: 100%;
 }
 
-.card .stats-grid .stat-label {
-  min-height: 2.5em;
-  line-height: 1.25;
-  margin-bottom: 8px;
+.overview-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  min-height: 0;
+}
+
+.overview-stat {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto auto 1.25rem;
+  align-content: center;
+  gap: 6px;
+}
+
+.overview-stat .stat-label,
+.overview-stat .stat-sub {
+  margin: 0;
+}
+
+.overview-stat .stat-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overview-foot {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }
 
 .stat-value {
@@ -942,6 +976,57 @@ tr:hover td { background: rgba(128, 128, 128, 0.06); }
 .cal-day.profit-day { background: var(--profit-muted); }
 .cal-day.loss-day { background: var(--loss-muted); }
 .cal-day.no-trade-day { background: var(--bg-elevated); }
+.cal-day.holiday-day { background: var(--accent-muted); }
+
+.cal-day .day-holiday {
+  font-size: 0.5625rem;
+  color: var(--accent);
+  margin-top: 2px;
+  line-height: 1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.holiday-banner {
+  background: var(--accent-muted);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+
+.holiday-list {
+  margin-top: 16px;
+}
+
+.holiday-list p { font-size: 0.875rem; margin-bottom: 8px; }
+
+.holiday-list ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.holiday-list li,
+.holiday-link {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.holiday-link {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.holiday-link:hover { color: var(--accent); }
 
 .cal-day .day-off {
   font-size: 0.625rem;
