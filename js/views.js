@@ -201,6 +201,7 @@ function renderDashboard(state) {
   const todayHoliday = getMarketHoliday(todayISO());
 
   return `
+    <div class="dash-fold">
     ${limitNotes.length ? `<div class="limit-banner">${limitNotes.map(note => `<p>${note}</p>`).join('')}</div>` : ''}
     ${todayHoliday ? `<div class="holiday-banner">NSE is closed today for ${escapeHtml(todayHoliday.name)}.</div>` : ''}
     <div class="balance-card">
@@ -270,6 +271,7 @@ function renderDashboard(state) {
         <p class="overview-foot">${streak.count > 0 ? `${streak.count}-day ${streak.type} streak. ` : ''}No-trade days are skipped.</p>
       </div>
     </div>
+    </div>
 
     <div class="section">
       <div class="card-header">
@@ -312,6 +314,7 @@ function renderTrades(state, filters = {}) {
   const sorted = [...filtered].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 
   return `
+    <div class="trades-page">
     <div class="filters card" style="padding:14px">
       ${dateInputHtml('filter-from', filters.from || '')}
       ${dateInputHtml('filter-to', filters.to || '')}
@@ -332,8 +335,11 @@ function renderTrades(state, filters = {}) {
       </select>
       <button type="button" class="btn btn-secondary btn-sm" id="btn-apply-filters">Apply</button>
     </div>
-    <p class="text-muted mb-16">${sorted.length} trade${sorted.length !== 1 ? 's' : ''}</p>
-    ${sorted.length ? renderTradesList(sorted, state.settings) : emptyTrades()}
+    <p class="trades-count text-muted">${sorted.length} trade${sorted.length !== 1 ? 's' : ''}</p>
+    <div class="trades-scroll">
+      ${sorted.length ? renderTradesList(sorted, state.settings) : emptyTrades()}
+    </div>
+    </div>
   `;
 }
 
@@ -360,29 +366,27 @@ function renderJournal(state, selectedDate) {
   `).join('');
 
   return `
-    <div class="form-row cols-2 mb-16">
+    <div class="fit-page journal-page">
+    <div class="journal-bar">
       <div class="form-group">
         <label for="journal-date">Date</label>
         ${dateInputHtml('journal-date', date, `max="${todayISO()}"`)}
       </div>
-      <div class="form-group">
-        <label>Day P&L</label>
-        <div id="day-pnl-value" class="stat-value ${noTrade ? 'neutral' : pnlClass(dayPnl)}" style="font-size:1.25rem;padding-top:8px">${noTrade ? 'No trade' : formatCurrency(dayPnl, state.settings)}</div>
+      <div class="journal-pnl">
+        <div class="stat-label">Day P&L</div>
+        <div id="day-pnl-value" class="stat-value ${noTrade ? 'neutral' : pnlClass(dayPnl)}">${noTrade ? 'No trade' : formatCurrency(dayPnl, state.settings)}</div>
       </div>
+      ${dayTrades.length ? '' : `<div class="journal-off">
+        <label class="checkbox-item">
+          <input type="checkbox" id="no-trade-day" ${noTrade ? 'checked' : ''} />
+          <span>No trade day. Sitting out is not a win or a loss.</span>
+        </label>
+      </div>`}
     </div>
 
     ${holiday ? `<div class="holiday-banner"><strong>Market holiday.</strong> NSE is closed for ${escapeHtml(holiday.name)}.</div>` : ''}
 
-    <div class="card no-trade-card">
-      ${dayTrades.length
-        ? '<p class="field-hint" style="margin:0">This day has trades, so it cannot be marked as a no-trade day.</p>'
-        : `<label class="checkbox-item" style="margin-bottom:0">
-            <input type="checkbox" id="no-trade-day" ${noTrade ? 'checked' : ''} />
-            <span>No trade day</span>
-          </label>
-          <p class="field-hint">Sitting out is not a win or a loss. The calendar marks the day, and streaks skip it.</p>`}
-    </div>
-
+    <div class="fit-scroll">
     <div class="grid-2">
       <div class="card">
         <div class="card-header"><span class="card-title">Daily Rules Checklist</span></div>
@@ -430,6 +434,8 @@ function renderJournal(state, selectedDate) {
       ${dayTrades.length
         ? renderTradesList(dayTrades, state.settings)
         : `<p id="day-trades-empty" class="text-muted card" style="padding:24px;text-align:center">${noTrade ? 'Marked as a no-trade day.' : 'No trades logged for this day.'}</p>`}
+    </div>
+    </div>
     </div>
   `;
 }
@@ -480,7 +486,10 @@ function renderCalendar(state, year, month) {
   const noTradeThisMonth = countNoTradeDays(state.dailyLogs, state.trades, `${y}-${String(m + 1).padStart(2, '0')}`);
   const monthHolidays = holidaysInMonth(y, m);
 
+  const weeks = Math.ceil((firstDay + totalDays) / 7);
+
   return `
+    <div class="cal-fold">
     <div class="card calendar-card">
       <div class="calendar-header">
         <button type="button" class="btn-icon" id="cal-prev" aria-label="Previous month">
@@ -494,7 +503,7 @@ function renderCalendar(state, year, month) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
-      <div class="calendar-grid">
+      <div class="calendar-grid" style="--cal-weeks:${weeks}">
         ${['S','M','T','W','T','F','S'].map(d => `<div class="cal-day-name">${d}</div>`).join('')}
         ${cells}
       </div>
@@ -510,8 +519,9 @@ function renderCalendar(state, year, month) {
                 : `<button type="button" class="holiday-link" data-date="${item.date}">${formatDate(item.date)} — ${escapeHtml(item.name)}</button>`}
             </li>`).join('')}
         </ul>
-      </div>` : '<p class="text-muted mt-16" style="font-size:0.875rem">No NSE trading holidays this month.</p>'}
-    <p class="text-muted mt-16" style="font-size:0.875rem">Days marked Holiday are NSE closures. Days marked Off had no trades. ${noTradeThisMonth} no-trade day${noTradeThisMonth === 1 ? '' : 's'} this month.</p>
+      </div>` : '<p class="cal-note text-muted">No NSE trading holidays this month.</p>'}
+    <p class="cal-note text-muted">Days marked Holiday are NSE closures. Days marked Off had no trades. ${noTradeThisMonth} no-trade day${noTradeThisMonth === 1 ? '' : 's'} this month.</p>
+    </div>
   `;
 }
 
@@ -537,7 +547,9 @@ function renderAnalytics(state) {
   const mistakes = getMistakeStats(trades);
 
   return `
-    <div class="stats-grid">
+    <div class="fit-page analytics-page">
+    <div class="fit-scroll">
+    <div class="analytics-stats">
       <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value neutral">${stats.winRate.toFixed(1)}%</div><div class="stat-sub">${stats.wins}W / ${stats.losses}L / ${stats.breakeven}BE</div></div>
       <div class="stat-card"><div class="stat-label">Avg Win</div><div class="stat-value profit">${formatCurrency(stats.avgWin, settings)}</div></div>
       <div class="stat-card"><div class="stat-label">Avg Loss</div><div class="stat-value loss">${formatCurrency(stats.avgLoss, settings)}</div></div>
@@ -611,6 +623,8 @@ function renderAnalytics(state) {
     <script type="application/json" id="chart-data-daily">${JSON.stringify(dailyChartData)}</script>
     <script type="application/json" id="chart-data-setup">${JSON.stringify(setups)}</script>
     <script type="application/json" id="chart-data-stats">${JSON.stringify(stats)}</script>
+    </div>
+    </div>
   `;
 }
 
@@ -619,39 +633,51 @@ function renderRules(state) {
   const activeCount = state.rules.filter(r => r.active).length;
 
   return `
-    <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
-      <div class="stat-card"><div class="stat-label">Active Rules</div><div class="stat-value neutral">${activeCount}</div></div>
-      <div class="stat-card"><div class="stat-label">Compliance Rate</div><div class="stat-value ${compliance.rate >= 80 ? 'profit' : 'loss'}">${compliance.rate.toFixed(0)}%</div></div>
-      <div class="stat-card"><div class="stat-label">Perfect Days</div><div class="stat-value profit">${compliance.perfect}</div></div>
-    </div>
-
-    <div class="card section">
-      <div class="card-header">
-        <span class="card-title">Your Trading Rules</span>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-add-rule">+ Add Rule</button>
+    <div class="rules-page">
+      <div class="rules-stats">
+        <div class="stat-card">
+          <div class="stat-label">Active Rules</div>
+          <div class="stat-value neutral">${activeCount}</div>
+          <div class="stat-sub">${state.rules.length} saved</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Compliance</div>
+          <div class="stat-value ${compliance.rate >= 80 ? 'profit' : compliance.rate > 0 ? 'loss' : 'neutral'}">${compliance.rate.toFixed(0)}%</div>
+          <div class="compliance-bar"><div class="compliance-fill" style="width:${Math.min(100, compliance.rate)}%;background:var(--profit)"></div></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Perfect Days</div>
+          <div class="stat-value profit">${compliance.perfect}</div>
+          <div class="stat-sub">All rules followed</div>
+        </div>
       </div>
-      <div id="rules-list">
-        ${state.rules.map((rule, i) => `
-          <div class="checkbox-item" style="margin-bottom:8px;cursor:default" data-rule-id="${rule.id}">
-            <input type="checkbox" class="rule-active" data-id="${rule.id}" ${rule.active ? 'checked' : ''} />
-            <span style="flex:1">${escapeHtml(rule.text)}</span>
-            <button type="button" class="btn-icon btn-edit-rule" data-id="${rule.id}" aria-label="Edit rule">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </button>
-            <button type="button" class="btn-icon btn-delete-rule" data-id="${rule.id}" aria-label="Delete rule">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-        `).join('')}
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-header"><span class="card-title">Why Rules Matter</span></div>
-      <p style="color:var(--text-secondary);font-size:0.9375rem;line-height:1.6">
-        Consistent rule-following is the foundation of profitable trading. Check your rules daily in the Journal page.
-        Track compliance over time to identify discipline gaps before they cost you money.
-      </p>
+      <div class="card rules-card">
+        <div class="card-header">
+          <span class="card-title">Your Trading Rules</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-add-rule">+ Add Rule</button>
+        </div>
+        <p class="rules-hint">Active rules show in the journal each day. Turn one off to skip it without deleting it.</p>
+        <div class="rules-list" id="rules-list">
+          ${state.rules.length ? state.rules.map((rule, i) => `
+            <div class="rule-row${rule.active ? '' : ' is-off'}" data-rule-id="${rule.id}">
+              <span class="rule-index">${i + 1}</span>
+              <label class="rule-toggle">
+                <input type="checkbox" class="rule-active" data-id="${rule.id}" ${rule.active ? 'checked' : ''} />
+                <span>${escapeHtml(rule.text)}</span>
+              </label>
+              <div class="rule-actions">
+                <button type="button" class="btn-icon btn-edit-rule" data-id="${rule.id}" aria-label="Edit rule">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </button>
+                <button type="button" class="btn-icon btn-delete-rule" data-id="${rule.id}" aria-label="Delete rule">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+          `).join('') : '<p class="text-muted rules-empty">No rules yet. Add the ones you want to follow.</p>'}
+        </div>
+      </div>
     </div>
   `;
 }
@@ -661,12 +687,10 @@ function renderSettings(state, user = null) {
   const email = user?.email ? escapeHtml(user.email) : '';
 
   return `
-    <div class="card section">
-      <div class="card-header"><span class="card-title">Cloud Account</span></div>
-      <p class="text-muted mb-16" style="font-size:0.875rem">Signed in as <strong>${email}</strong></p>
-    </div>
-
-    <div class="card section">
+    <div class="fit-page settings-page">
+    <div class="fit-scroll">
+    <div class="settings-grid">
+    <div class="card settings-main">
       <div class="card-header"><span class="card-title">Account Settings</span></div>
       <form id="settings-form">
         <div class="form-row cols-2">
@@ -703,17 +727,26 @@ function renderSettings(state, user = null) {
       </form>
     </div>
 
-    <div class="card">
-      <div class="card-header"><span class="card-title">Data Management</span></div>
-      <p class="text-muted mb-16" style="font-size:0.875rem">Data syncs to Firebase cloud and is cached locally. Export regularly for extra backup.</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button type="button" class="btn btn-secondary" id="btn-export-settings">Export Backup</button>
-        <label class="btn btn-secondary import-label">
-          Import Backup
-          <input type="file" id="import-settings" accept=".json" hidden />
-        </label>
-        <button type="button" class="btn btn-danger" id="btn-clear-data">Clear All Data</button>
+    <div class="settings-side">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Cloud Account</span></div>
+        <p class="text-muted" style="font-size:0.875rem">Signed in as <strong>${email}</strong></p>
       </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Data Management</span></div>
+        <p class="text-muted mb-16" style="font-size:0.875rem">Data syncs to the cloud and is cached on this device.</p>
+        <div class="settings-actions">
+          <button type="button" class="btn btn-secondary" id="btn-export-settings">Export Backup</button>
+          <label class="btn btn-secondary import-label">
+            Import Backup
+            <input type="file" id="import-settings" accept=".json" hidden />
+          </label>
+          <button type="button" class="btn btn-danger" id="btn-clear-data">Clear All Data</button>
+        </div>
+      </div>
+    </div>
+    </div>
+    </div>
     </div>
   `;
 }
