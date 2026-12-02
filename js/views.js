@@ -150,13 +150,19 @@ function renderTransferList(flows, settings, emptyText) {
 }
 
 function renderTransferSection(flows, settings) {
-  if (!flows.length) return '';
+  const rows = sortedTransfers(flows).slice(0, 8);
   return `
     <div class="section">
       <div class="card-header">
         <span class="section-title" style="margin:0">Deposits & Withdrawals</span>
+        <div class="balance-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-withdraw">Withdraw</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-deposit">Deposit</button>
+        </div>
       </div>
-      ${renderTransferList(sortedTransfers(flows).slice(0, 8), settings, '')}
+      ${rows.length
+        ? renderTransferList(rows, settings, '')
+        : '<p class="text-muted card" style="padding:24px;text-align:center">No deposits or withdrawals yet.</p>'}
     </div>
   `;
 }
@@ -198,16 +204,10 @@ function renderDashboard(state) {
     ${limitNotes.length ? `<div class="limit-banner">${limitNotes.map(note => `<p>${note}</p>`).join('')}</div>` : ''}
     ${todayHoliday ? `<div class="holiday-banner">NSE is closed today for ${escapeHtml(todayHoliday.name)}.</div>` : ''}
     <div class="balance-card">
-      <div class="balance-top">
-        <div class="balance-main">
-          <div class="stat-label">Available Balance</div>
-          <div class="balance-value neutral">${formatCurrency(balance, settings)}</div>
-          <div class="stat-sub">${balanceParts.join(' · ')}</div>
-        </div>
-        <div class="balance-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-withdraw">Withdraw</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-deposit">Deposit</button>
-        </div>
+      <div class="balance-main">
+        <div class="stat-label">Available Balance</div>
+        <div class="balance-value neutral">${formatCurrency(balance, settings)}</div>
+        <div class="stat-sub">${balanceParts.join(' · ')}</div>
       </div>
     </div>
 
