@@ -1,6 +1,6 @@
 import {
   formatCurrency, formatDate, formatTime, formatPct, escapeHtml,
-  calcTradePnl, calcRMultiple, todayISO, MOODS, SETUPS, MARKETS, uid, parseNum,
+  calcTradePnl, calcTradePoints, todayISO, MOODS, SETUPS, MARKETS, uid, parseNum,
   dateInputHtml,
 } from './utils.js';
 import {
@@ -47,9 +47,14 @@ function resultBadge(pnl) {
   return '<span class="badge badge-be">BE</span>';
 }
 
+function formatPoints(n) {
+  const rounded = Math.round(n * 100) / 100;
+  return rounded.toLocaleString(undefined, { maximumFractionDigits: 2 });
+}
+
 function tradeRow(t, settings, { showActions = true } = {}) {
   const pnl = calcTradePnl(t);
-  const r = calcRMultiple(t, settings);
+  const points = calcTradePoints(t.entryPrice, t.exitPrice, t.direction || 'long');
   return `
     <tr data-id="${t.id}">
       <td>${formatDate(t.date)}</td>
@@ -60,7 +65,7 @@ function tradeRow(t, settings, { showActions = true } = {}) {
       <td class="td-mono">${formatCurrency(t.exitPrice, settings)}</td>
       <td class="td-mono">${t.quantity}</td>
       <td class="td-mono ${pnlClass(pnl)}">${formatCurrency(pnl, settings)}</td>
-      <td class="td-mono">${r.toFixed(2)}R</td>
+      <td class="td-mono ${pnlClass(points)}">${formatPoints(points)}</td>
       <td>${resultBadge(pnl)}</td>
       ${showActions ? `<td class="td-actions">
         <button type="button" class="btn-icon btn-edit-trade" data-id="${t.id}" aria-label="Edit">
@@ -213,7 +218,7 @@ function renderTradesList(trades, settings) {
       <table>
         <thead><tr>
           <th>Date</th><th>Symbol</th><th>Side</th><th>Setup</th>
-          <th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>R</th><th>Result</th><th></th>
+          <th>Entry</th><th>Exit</th><th>Qty</th><th>P&L</th><th>Points</th><th>Result</th><th></th>
         </tr></thead>
         <tbody>${trades.map(t => tradeRow(t, settings)).join('')}</tbody>
       </table>
@@ -528,7 +533,7 @@ function renderSettings(state, user = null) {
         <div class="form-row cols-2">
           <div class="form-group">
             <label for="account-size">Account Size</label>
-            <input type="number" id="account-size" value="${s.accountSize}" min="0" step="100" />
+            <input type="number" id="account-size" value="${s.accountSize}" min="0" step="any" />
           </div>
           <div class="form-group">
             <label for="currency-symbol">Currency Symbol</label>
@@ -629,7 +634,7 @@ export function tradeFormHtml(trade = null, defaultDate = null) {
         <div class="form-group">
           <label for="trade-market">Market</label>
           <select id="trade-market">
-            ${MARKETS.map(m => `<option value="${m}" ${t.market === m ? 'selected' : ''}>${m}</option>`).join('')}
+            ${MARKETS.map(m => `<option value="${m}" ${(t.market || 'Options') === m ? 'selected' : ''}>${m}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -662,18 +667,9 @@ export function tradeFormHtml(trade = null, defaultDate = null) {
           <input type="number" id="trade-fees" value="${t.fees ?? 0}" min="0" step="any" />
         </div>
         <div class="form-group">
-          <label for="trade-risk">Risk Amount</label>
-          <input type="number" id="trade-risk" value="${t.riskAmount ?? ''}" min="0" step="any" placeholder="For R-multiple" />
-        </div>
-      </div>
-      <div class="form-row cols-2">
-        <div class="form-group">
-          <label for="trade-stop">Stop Loss</label>
-          <input type="number" id="trade-stop" value="${t.stopLoss ?? ''}" min="0" step="any" />
-        </div>
-        <div class="form-group">
-          <label for="trade-target">Take Profit</label>
-          <input type="number" id="trade-target" value="${t.takeProfit ?? ''}" min="0" step="any" />
+          <label for="trade-points">Points</label>
+          <input type="text" id="trade-points" class="input-auto" value="${pointsValue(t)}" readonly tabindex="-1" placeholder="Auto" />
+          <p class="field-hint">Exit − entry for long, entry − exit for short.</p>
         </div>
       </div>
       <div class="form-group">
@@ -688,22 +684,48 @@ export function tradeFormHtml(trade = null, defaultDate = null) {
   `;
 }
 
+function pointsValue(trade) {
+  const entry = trade?.entryPrice;
+  const exit = trade?.exitPrice;
+  if (entry == null || entry === '' || exit == null || exit === '') return '';
+  return String(calcTradePoints(entry, exit, trade.direction || 'long'));
+}
+
+export function bindTradePoints(form) {
+  const entry = form.querySelector('#trade-entry');
+  const exit = form.querySelector('#trade-exit');
+  const direction = form.querySelector('#trade-direction');
+  const points = form.querySelector('#trade-points');
+  const update = () => {
+    if (entry.value === '' || exit.value === '') {
+      points.value = '';
+      return;
+    }
+    points.value = String(calcTradePoints(entry.value, exit.value, direction.value));
+  };
+  entry.addEventListener('input', update);
+  exit.addEventListener('input', update);
+  direction.addEventListener('change', update);
+  update();
+}
+
 export function parseTradeForm(form, existingId = null) {
+  const entryPrice = parseNum(form.querySelector('#trade-entry').value);
+  const exitPrice = parseNum(form.querySelector('#trade-exit').value);
+  const direction = form.querySelector('#trade-direction').value;
   return {
     id: existingId || uid(),
     date: form.querySelector('#trade-date').value,
     time: form.querySelector('#trade-time').value || '09:30',
     symbol: form.querySelector('#trade-symbol').value.trim().toUpperCase(),
     market: form.querySelector('#trade-market').value,
-    direction: form.querySelector('#trade-direction').value,
+    direction,
     setup: form.querySelector('#trade-setup').value,
     quantity: parseNum(form.querySelector('#trade-quantity').value),
-    entryPrice: parseNum(form.querySelector('#trade-entry').value),
-    exitPrice: parseNum(form.querySelector('#trade-exit').value),
+    entryPrice,
+    exitPrice,
+    points: calcTradePoints(entryPrice, exitPrice, direction),
     fees: parseNum(form.querySelector('#trade-fees').value),
-    stopLoss: parseNum(form.querySelector('#trade-stop').value) || null,
-    takeProfit: parseNum(form.querySelector('#trade-target').value) || null,
-    riskAmount: parseNum(form.querySelector('#trade-risk').value) || null,
     notes: form.querySelector('#trade-notes').value.trim(),
     followedRules: form.querySelector('#trade-followed-rules').checked,
     createdAt: existingId ? undefined : new Date().toISOString(),

@@ -115,6 +115,13 @@ export function defaultState() {
   };
 }
 
+export function calcTradePoints(entryPrice, exitPrice, direction = 'long') {
+  const entry = parseNum(entryPrice);
+  const exit = parseNum(exitPrice);
+  const raw = direction === 'short' ? entry - exit : exit - entry;
+  return Math.round(raw * 10000) / 10000;
+}
+
 export function calcTradePnl(trade) {
   const qty = parseNum(trade.quantity);
   const entry = parseNum(trade.entryPrice);

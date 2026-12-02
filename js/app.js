@@ -1,5 +1,5 @@
 import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js';
-import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, NAV_ITEMS } from './views.js';
+import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, NAV_ITEMS } from './views.js?v=7';
 import { uid, todayISO, defaultState, initDateInputs } from './utils.js';
 import {
   watchAuth, signOutUser, authScreenHtml, verifyEmailScreenHtml, forgotPasswordHtml,
@@ -335,6 +335,7 @@ class App {
        <button type="button" class="btn btn-primary" id="modal-save-trade">${trade ? 'Update' : 'Save'} Trade</button>`
     );
 
+    bindTradePoints(document.getElementById('trade-form'));
     document.getElementById('modal-cancel').onclick = () => this.closeModal();
     document.getElementById('modal-save-trade').onclick = () => this.saveTrade();
   }
