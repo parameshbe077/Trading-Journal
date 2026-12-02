@@ -581,35 +581,32 @@ function renderAnalytics(state) {
     ${setups.length ? `
     <div class="section card">
       <div class="card-header"><span class="card-title">Setup Performance</span></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Setup</th><th>Trades</th><th>Win Rate</th><th>Total P&L</th></tr></thead>
-          <tbody>
-            ${setups.map(s => `<tr>
-              <td>${escapeHtml(s.setup)}</td>
-              <td>${s.count}</td>
-              <td>${s.winRate.toFixed(1)}%</td>
-              <td class="td-mono ${pnlClass(s.pnl)}">${formatCurrency(s.pnl, settings)}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
+      <div class="perf-list">
+        <div class="perf-head"><span>Setup</span><span>Total P&L</span></div>
+        ${setups.map(s => `
+          <div class="perf-row">
+            <div class="perf-main">
+              <span class="perf-name">${escapeHtml(s.setup)}</span>
+              <span class="perf-meta">${s.count} trade${s.count === 1 ? '' : 's'} · ${s.winRate.toFixed(1)}% win</span>
+            </div>
+            <span class="perf-pnl td-mono ${pnlClass(s.pnl)}">${formatCurrency(s.pnl, settings)}</span>
+          </div>`).join('')}
       </div>
     </div>` : ''}
 
     <div class="section card">
       <div class="card-header"><span class="card-title">Mistake Cost</span></div>
       ${mistakes.length ? `
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Mistake</th><th>Trades</th><th>Total P&L</th></tr></thead>
-          <tbody>
-            ${mistakes.map(row => `<tr>
-              <td>${escapeHtml(row.mistake)}</td>
-              <td>${row.count}</td>
-              <td class="td-mono ${pnlClass(row.pnl)}">${formatCurrency(row.pnl, settings)}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
+      <div class="perf-list">
+        <div class="perf-head"><span>Mistake</span><span>Total P&L</span></div>
+        ${mistakes.map(row => `
+          <div class="perf-row">
+            <div class="perf-main">
+              <span class="perf-name">${escapeHtml(row.mistake)}</span>
+              <span class="perf-meta">${row.count} trade${row.count === 1 ? '' : 's'}</span>
+            </div>
+            <span class="perf-pnl td-mono ${pnlClass(row.pnl)}">${formatCurrency(row.pnl, settings)}</span>
+          </div>`).join('')}
       </div>` : '<p class="text-muted">Tag a mistake on a trade to see which one costs the most.</p>'}
     </div>
 

@@ -1355,6 +1355,53 @@ button.holiday-chip:hover { border-color: var(--accent); }
   padding: 0;
 }
 
+.perf-list { display: flex; flex-direction: column; }
+
+.perf-head,
+.perf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.perf-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.perf-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.perf-row:last-child { border-bottom: none; }
+
+.perf-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perf-name { font-weight: 600; }
+
+.perf-meta {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.perf-pnl {
+  flex-shrink: 0;
+  white-space: nowrap;
+  text-align: right;
+}
+
 .settings-grid {
   display: grid;
   gap: 16px;
