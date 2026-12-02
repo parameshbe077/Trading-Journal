@@ -1928,6 +1928,49 @@ button.holiday-chip:hover { border-color: var(--accent); }
 @media (max-width: 1023px) {
   .sidebar-footer { display: none; }
   .sidebar.open .sidebar-footer { display: flex; }
+
+  /* The document has to be able to move, or mobile browsers will not pull to refresh. */
+  html {
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+  }
+
+  body {
+    height: auto;
+    min-height: calc(100dvh + 1px);
+    overflow: visible;
+    overscroll-behavior-y: auto;
+  }
+
+  #app {
+    position: relative;
+    inset: auto;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .main { overflow: visible; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+  }
+
+  .bottom-nav {
+    position: sticky;
+    bottom: 0;
+  }
+
+  .content,
+  .content:has(.trades-page),
+  .content:has(.rules-page),
+  .content:has(.fit-page),
+  .content:has(.cal-fold) {
+    overflow: visible;
+  }
 }
 
 .sidebar-logout {
