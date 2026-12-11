@@ -5,7 +5,7 @@ import { getAvailableBalance, getDailyPnl } from './analytics.js?v=20';
 import {
   watchAuth, signOutUser, authScreenHtml, verifyEmailScreenHtml, forgotPasswordHtml,
   bindAuthScreen, bindVerifyScreen, bindForgotPasswordScreen, needsEmailVerification, getCurrentUser,
-} from './auth.js?v=2';
+} from './auth.js?v=4';
 
 class App {
   constructor() {
