@@ -1,4 +1,4 @@
-import { getChartColors } from './theme.js';
+import { getChartColors } from './theme.js?v=2';
 
 let equityChart = null;
 let setupChart = null;
@@ -57,14 +57,49 @@ export function renderEquityChart(canvas, data) {
         fill: true,
         tension: 0.3,
         pointRadius: data.length > 30 ? 0 : 3,
-        pointHoverRadius: 5,
+        pointHoverRadius: 6,
+        pointHitRadius: 16,
       }],
     },
     options: {
       ...chartDefaults(),
+      interaction: { mode: 'index', intersect: false },
       plugins: {
         ...chartDefaults().plugins,
         legend: { display: false },
+        tooltip: {
+          enabled: true,
+          displayColors: false,
+          backgroundColor: c.surface,
+          titleColor: c.text,
+          bodyColor: c.textSecondary,
+          borderColor: c.border,
+          borderWidth: 1,
+          padding: 10,
+          caretPadding: 8,
+          titleFont: { family: 'DM Sans', size: 12, weight: '600' },
+          bodyFont: { family: 'DM Sans', size: 12 },
+          callbacks: {
+            title(items) {
+              return items[0]?.label || '';
+            },
+            label(ctx) {
+              const point = data[ctx.dataIndex] || {};
+              if (point.dayPnlText == null) {
+                const value = Number(ctx.parsed.y);
+                const text = value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return `P&L  ${text}`;
+              }
+              const tradeWord = point.trades === 1 ? 'trade' : 'trades';
+              return [
+                `Day P&L   ${point.dayPnlText}`,
+                `Points    ${point.pointsText}`,
+                `Trades    ${point.trades} ${tradeWord}`,
+                `Equity    ${point.equityText}`,
+              ];
+            },
+          },
+        },
       },
     },
   });

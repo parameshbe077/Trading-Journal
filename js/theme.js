@@ -43,7 +43,10 @@ export function getChartColors() {
   const pick = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
 
   return {
+    text: pick('--text-primary', '#e8eef7'),
     textMuted: pick('--text-muted', '#5c6b82'),
+    surface: pick('--bg-elevated', '#151c27'),
+    border: pick('--border', '#2a3548'),
     textSecondary: pick('--text-secondary', '#8b9cb3'),
     accent: pick('--accent', '#3b82f6'),
     accent2: pick('--accent-2', '#6366f1'),

@@ -1,4 +1,4 @@
-import { calcTradePnl, calcTradePoints, calcRMultiple, parseNum, monthKey, formatDate } from './utils.js?v=19';
+import { calcTradePnl, calcTradePoints, calcRMultiple, parseNum, monthKey, formatDate, formatCurrency } from './utils.js?v=19';
 
 export function getTradesForDate(trades, date) {
   return trades.filter(t => t.date === date);
@@ -241,21 +241,53 @@ export function getMistakeStats(trades) {
   return Object.values(map).sort((a, b) => a.pnl - b.pnl);
 }
 
+function formatPointTotal(n) {
+  const rounded = Math.round(Math.abs(n) * 100) / 100;
+  const text = rounded.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return n < 0 ? `-${text}` : text;
+}
+
 export function getAccountEquity(settings, trades) {
-  const events = trades
+  const events = (trades || [])
     .map(trade => ({
       sort: `${trade.date || ''}T${trade.time || '00:00'}`,
       date: trade.date,
       delta: calcTradePnl(trade),
+      points: calcTradePoints(trade.entryPrice, trade.exitPrice, trade.direction || 'long'),
     }))
     .filter(event => event.date)
     .sort((a, b) => a.sort.localeCompare(b.sort));
 
   let value = parseNum(settings?.accountSize);
-  if (!events.length) return [{ label: 'Start', value }];
+  if (!events.length) {
+    return [{ label: 'Start', value, equityText: formatCurrency(value, settings) }];
+  }
 
-  return events.map(event => {
+  const days = [];
+  for (const event of events) {
+    const last = days[days.length - 1];
+    if (!last || last.date !== event.date) {
+      days.push({
+        date: event.date,
+        label: formatDate(event.date),
+        dayPnl: 0,
+        points: 0,
+        trades: 0,
+        value: 0,
+      });
+    }
+    const day = days[days.length - 1];
+    day.dayPnl += event.delta;
+    day.points += event.points;
+    day.trades += 1;
     value += event.delta;
-    return { label: formatDate(event.date), value };
-  });
+    day.value = value;
+  }
+
+  return days.map(day => ({
+    ...day,
+    dayPnlText: formatCurrency(day.dayPnl, settings),
+    pointsText: formatPointTotal(day.points),
+    equityText: formatCurrency(day.value, settings),
+  }));
 }

@@ -564,6 +564,8 @@ body {
   margin: 0;
 }
 
+.overview-stat .stat-sub:empty { display: none; }
+
 .overview-stat .stat-sub {
   white-space: nowrap;
   overflow: hidden;
@@ -1985,12 +1987,25 @@ button.holiday-chip:hover { border-color: var(--accent); }
     min-height: 0;
   }
 
-  .dash-fold .overview-stat { padding: 10px 12px; }
+  .dash-fold .overview-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .dash-fold .overview-stat {
+    padding: 8px 12px;
+    gap: 2px;
+    grid-template-rows: auto auto;
+    overflow: hidden;
+  }
+
+  .dash-fold .overview-stat .stat-value { font-size: 1.25rem; }
 
   .dash-fold .overview-foot {
     margin-top: 8px;
     padding-top: 8px;
-    flex-shrink: 0;
+    flex: 0 0 auto;
+    line-height: 1.3;
   }
 }
 

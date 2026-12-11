@@ -8,8 +8,8 @@ import {
   getRulesCompliance, getStreak, getTodayPnl, getThisWeekPnl, getThisMonthPnl,
   getTradesForDate, filterTrades, getAvailableBalance, getAccountEquity, getMaxDrawdown,
   getMistakeStats, countNoTradeDays,
-} from './analytics.js?v=19';
-import { destroyCharts, renderEquityChart, renderDailyPnlChart, renderSetupChart, renderWinLossChart } from './charts.js';
+} from './analytics.js?v=20';
+import { destroyCharts, renderEquityChart, renderDailyPnlChart, renderSetupChart, renderWinLossChart } from './charts.js?v=2';
 import { getMarketHoliday, holidaysInMonth } from './holidays.js';
 
 const ICONS = {
