@@ -381,6 +381,11 @@ function renderJournal(state, selectedDate) {
   const moodHtml = MOODS.map(m => `
     <button type="button" class="mood-btn ${mood === m.id ? 'selected' : ''}" data-mood="${m.id}">${m.label}</button>
   `).join('');
+  const dayFlows = (state.transfers || []).filter(flow => flow.date === date);
+  const cashSummary = dayFlows.map(flow => {
+    const outgoing = flow.type === 'withdrawal';
+    return `${outgoing ? 'Withdrawal' : 'Deposit'} ${outgoing ? '−' : '+'}${formatCurrency(flow.amount, state.settings)}`;
+  }).join(' · ');
 
   return `
     <div class="fit-page journal-page">
@@ -392,6 +397,7 @@ function renderJournal(state, selectedDate) {
       <div class="journal-pnl">
         <div class="stat-label">Day P&L</div>
         <div id="day-pnl-value" class="stat-value ${noTrade ? 'neutral' : pnlClass(dayPnl)}">${noTrade ? 'No trade' : formatCurrency(dayPnl, state.settings)}</div>
+        ${cashSummary ? `<div class="stat-sub">${cashSummary}</div>` : ''}
       </div>
       ${dayTrades.length ? '' : `<div class="journal-off">
         <label class="checkbox-item">
@@ -441,6 +447,13 @@ function renderJournal(state, selectedDate) {
         ? renderTradesList(dayTrades, state.settings)
         : `<p id="day-trades-empty" class="text-muted card" style="padding:24px;text-align:center">${noTrade ? 'Marked as a no-trade day.' : 'No trades logged for this day.'}</p>`}
     </div>
+    ${dayFlows.length ? `
+    <div class="section mt-16">
+      <div class="card-header">
+        <span class="section-title" style="margin:0">Deposits & Withdrawals</span>
+      </div>
+      ${renderTransferList(dayFlows, state.settings, '')}
+    </div>` : ''}
     </div>
     </div>
   `;
