@@ -156,6 +156,7 @@ class App {
 
   bindGlobal() {
     document.getElementById('btn-menu').addEventListener('click', () => this.toggleSidebar(true));
+    document.getElementById('btn-brand').addEventListener('click', () => this.navigate('dashboard'));
     this.els.sidebarOverlay.addEventListener('click', () => this.toggleSidebar(false));
     document.getElementById('modal-close').addEventListener('click', () => this.closeModal());
     this.els.modalBackdrop.addEventListener('click', e => {

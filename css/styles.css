@@ -222,9 +222,18 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 24px 20px;
+  border: 0;
   border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+
+.sidebar-brand:hover .brand-name { color: var(--accent); }
 
 .brand-icon {
   width: 40px;
