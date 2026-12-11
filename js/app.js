@@ -1,7 +1,7 @@
-import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=16';
-import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=37';
-import { uid, todayISO, defaultState, initDateInputs, formatCurrency, calcTradePnl } from './utils.js?v=16';
-import { getAvailableBalance, getDailyPnl } from './analytics.js?v=16';
+import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=17';
+import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=41';
+import { uid, todayISO, defaultState, initDateInputs, formatCurrency, calcTradePnl, calcTradePoints } from './utils.js?v=17';
+import { getAvailableBalance, getDailyPnl } from './analytics.js?v=17';
 import {
   watchAuth, signOutUser, authScreenHtml, verifyEmailScreenHtml, forgotPasswordHtml,
   bindAuthScreen, bindVerifyScreen, bindForgotPasswordScreen, needsEmailVerification, getCurrentUser,
@@ -478,6 +478,15 @@ class App {
     if (settings.dailyLossLimit > 0 && dayPnl <= -settings.dailyLossLimit) {
       messages.push(`This day's loss would reach ${formatCurrency(dayPnl, settings)}, past your daily limit of ${formatCurrency(settings.dailyLossLimit, settings)}.`);
     }
+    const dayPoints = [...others, trade].reduce(
+      (sum, item) => sum + calcTradePoints(item.entryPrice, item.exitPrice, item.direction || 'long'),
+      0
+    );
+    if (settings.dailyLossPoints > 0 && dayPoints <= -settings.dailyLossPoints) {
+      const pointsText = Math.abs(Math.round(dayPoints * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      const limitText = Math.abs(settings.dailyLossPoints).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      messages.push(`This day's loss would reach -${pointsText} points, past your daily limit of ${limitText} points.`);
+    }
     return messages.join('\n\n');
   }
 
@@ -615,6 +624,7 @@ class App {
       accountSize: parseFloat(form.querySelector('#account-size').value) || 0,
       currencySymbol: form.querySelector('#currency-symbol').value || '₹',
       dailyLossLimit: parseFloat(form.querySelector('#daily-loss-limit').value) || 0,
+      dailyLossPoints: Math.max(0, parseFloat(form.querySelector('#daily-loss-points').value) || 0),
       maxTradesPerDay: parseInt(form.querySelector('#max-trades').value) || 0,
       monthlyProfitTarget: parseFloat(form.querySelector('#month-target').value) || 0,
       riskPerTradePct: parseFloat(form.querySelector('#risk-pct').value) || 0,

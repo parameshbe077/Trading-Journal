@@ -2,13 +2,13 @@ import {
   formatCurrency, formatDate, formatTime, formatPct, escapeHtml,
   calcTradePnl, calcTradePoints, todayISO, monthKey, MOODS, SETUPS, MARKETS, MISTAKES, uid, parseNum,
   dateInputHtml,
-} from './utils.js?v=16';
+} from './utils.js?v=17';
 import {
-  getStats, getDailyStats, getDailyPnl, getCumulativePnl, getSetupStats,
+  getStats, getDailyStats, getDailyPnl, getDailyPoints, getCumulativePnl, getSetupStats,
   getRulesCompliance, getStreak, getTodayPnl, getThisWeekPnl, getThisMonthPnl,
   getTradesForDate, filterTrades, getAvailableBalance, getAccountEquity, getMaxDrawdown,
   getMistakeStats, countNoTradeDays,
-} from './analytics.js?v=16';
+} from './analytics.js?v=17';
 import { destroyCharts, renderEquityChart, renderDailyPnlChart, renderSetupChart, renderWinLossChart } from './charts.js';
 import { getMarketHoliday, holidaysInMonth } from './holidays.js';
 
@@ -186,15 +186,28 @@ function renderDashboard(state) {
   if (deposited) balanceParts.push(`Deposited: ${formatCurrency(deposited, settings)}`);
   if (withdrawn) balanceParts.push(`Withdrawn: ${formatCurrency(withdrawn, settings)}`);
 
-  const dailyLimitPct = settings.dailyLossLimit
+  const todayPoints = getDailyPoints(trades, todayISO());
+  const moneyPct = settings.dailyLossLimit
     ? Math.min(100, Math.abs(Math.min(0, todayPnl)) / settings.dailyLossLimit * 100)
     : 0;
+  const pointsPct = settings.dailyLossPoints
+    ? Math.min(100, Math.abs(Math.min(0, todayPoints)) / settings.dailyLossPoints * 100)
+    : 0;
+  const dailyLimitPct = Math.max(moneyPct, pointsPct);
   const todayCount = getTradesForDate(trades, todayISO()).length;
   const lossHit = settings.dailyLossLimit > 0 && todayPnl <= -settings.dailyLossLimit;
+  const pointsHit = settings.dailyLossPoints > 0 && todayPoints <= -settings.dailyLossPoints;
   const tradesHit = settings.maxTradesPerDay > 0 && todayCount >= settings.maxTradesPerDay;
   const limitNotes = [];
   if (lossHit) limitNotes.push(`Today's loss has reached your daily limit of ${formatCurrency(settings.dailyLossLimit, settings)}.`);
+  if (pointsHit) limitNotes.push(`Today's loss has reached your daily limit of ${formatPoints(settings.dailyLossPoints)} points.`);
   if (tradesHit) limitNotes.push(`You have logged ${todayCount} trades today. Your limit is ${settings.maxTradesPerDay}.`);
+  const todayLimitParts = [`Limit: ${formatCurrency(settings.dailyLossLimit, settings)}`];
+  if (settings.maxTradesPerDay) todayLimitParts.push(`${todayCount}/${settings.maxTradesPerDay} trades`);
+  if (settings.dailyLossPoints > 0) {
+    const pointsUsed = Math.abs(Math.min(0, todayPoints));
+    todayLimitParts.push(`${formatPoints(pointsUsed)}/${formatPoints(settings.dailyLossPoints)} pts`);
+  }
   const monthTarget = settings.monthlyProfitTarget || 0;
   const monthPct = monthTarget > 0 ? Math.min(100, Math.max(0, (monthPnl / monthTarget) * 100)) : 0;
   const drawdown = getMaxDrawdown(settings, trades);
@@ -216,7 +229,7 @@ function renderDashboard(state) {
       <div class="stat-card">
         <div class="stat-label">Today P&L</div>
         <div class="stat-value ${pnlClass(todayPnl)}">${formatCurrency(todayPnl, settings)}</div>
-        <div class="stat-sub">Limit: ${formatCurrency(settings.dailyLossLimit, settings)}${settings.maxTradesPerDay ? ` · ${todayCount}/${settings.maxTradesPerDay} trades` : ''}</div>
+        <div class="stat-sub">${todayLimitParts.join(' · ')}</div>
         <div class="compliance-bar"><div class="compliance-fill" style="width:${dailyLimitPct}%;background:var(--loss)"></div></div>
       </div>
       <div class="stat-card">
@@ -702,14 +715,21 @@ function renderSettings(state, user = null) {
             <input type="number" id="daily-loss-limit" value="${s.dailyLossLimit}" min="0" step="any" />
           </div>
           <div class="form-group">
+            <label for="daily-loss-points">Daily Loss Points</label>
+            <input type="number" id="daily-loss-points" value="${s.dailyLossPoints || 0}" min="0" step="any" />
+            <p class="field-hint">Stop after this many points down on the day. Use 0 for no points limit.</p>
+          </div>
+        </div>
+        <div class="form-row cols-2">
+          <div class="form-group">
             <label for="max-trades">Max Trades / Day</label>
             <input type="number" id="max-trades" value="${s.maxTradesPerDay}" min="0" max="50" />
           </div>
-        </div>
-        <div class="form-group">
-          <label for="month-target">Monthly Profit Target</label>
-          <input type="number" id="month-target" value="${s.monthlyProfitTarget || 0}" min="0" step="any" />
-          <p class="field-hint">Dashboard shows how much of this month's goal you have reached.</p>
+          <div class="form-group">
+            <label for="month-target">Monthly Profit Target</label>
+            <input type="number" id="month-target" value="${s.monthlyProfitTarget || 0}" min="0" step="any" />
+            <p class="field-hint">Dashboard shows how much of this month's goal you have reached.</p>
+          </div>
         </div>
         <div class="form-group">
           <label for="risk-pct">Default Risk Per Trade (%)</label>

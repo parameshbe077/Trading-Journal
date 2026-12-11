@@ -102,6 +102,7 @@ export function defaultSettings() {
     accountSize: 0,
     currencySymbol: '₹',
     dailyLossLimit: 0,
+    dailyLossPoints: 0,
     maxTradesPerDay: 0,
     monthlyProfitTarget: 0,
     riskPerTradePct: 0,

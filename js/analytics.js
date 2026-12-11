@@ -1,4 +1,4 @@
-import { calcTradePnl, calcTradePoints, calcRMultiple, parseNum, monthKey, formatDate } from './utils.js';
+import { calcTradePnl, calcTradePoints, calcRMultiple, parseNum, monthKey, formatDate } from './utils.js?v=17';
 
 export function getTradesForDate(trades, date) {
   return trades.filter(t => t.date === date);
@@ -6,6 +6,13 @@ export function getTradesForDate(trades, date) {
 
 export function getDailyPnl(trades, date) {
   return getTradesForDate(trades, date).reduce((s, t) => s + calcTradePnl(t), 0);
+}
+
+export function getDailyPoints(trades, date) {
+  return getTradesForDate(trades, date).reduce(
+    (sum, trade) => sum + calcTradePoints(trade.entryPrice, trade.exitPrice, trade.direction || 'long'),
+    0
+  );
 }
 
 export function getCumulativePnl(trades) {

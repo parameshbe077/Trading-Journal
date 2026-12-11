@@ -1,6 +1,6 @@
 import { doc, getDoc, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import { db } from './firebase.js';
-import { defaultState } from './utils.js';
+import { defaultState } from './utils.js?v=17';
 
 const LEGACY_KEY = 'tradevault_journal';
 const CACHE_PREFIX = 'tradevault_journal_';
