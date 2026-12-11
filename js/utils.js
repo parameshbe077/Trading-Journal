@@ -86,7 +86,7 @@ export const SETUPS = [
 
 export const MARKETS = ['Stocks', 'Options', 'Futures', 'Forex', 'Crypto', 'Other'];
 
-export const MISTAKES = ['Late entry', 'Early exit', 'Oversized', 'Revenge'];
+export const MISTAKES = ['Late entry', 'Early entry', 'Early exit', 'Late exit', 'Oversized', 'Revenge'];
 
 export const DEFAULT_RULES = [
   { id: 'rule-1', text: 'Only trade pre-defined setups', active: true },

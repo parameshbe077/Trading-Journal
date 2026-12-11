@@ -2,13 +2,13 @@ import {
   formatCurrency, formatDate, formatTime, formatPct, escapeHtml,
   calcTradePnl, calcTradePoints, todayISO, monthKey, MOODS, SETUPS, MARKETS, MISTAKES, uid, parseNum,
   dateInputHtml,
-} from './utils.js?v=17';
+} from './utils.js?v=19';
 import {
   getStats, getDailyStats, getDailyPnl, getDailyPoints, getCumulativePnl, getSetupStats,
   getRulesCompliance, getStreak, getTodayPnl, getThisWeekPnl, getThisMonthPnl,
   getTradesForDate, filterTrades, getAvailableBalance, getAccountEquity, getMaxDrawdown,
   getMistakeStats, countNoTradeDays,
-} from './analytics.js?v=17';
+} from './analytics.js?v=19';
 import { destroyCharts, renderEquityChart, renderDailyPnlChart, renderSetupChart, renderWinLossChart } from './charts.js';
 import { getMarketHoliday, holidaysInMonth } from './holidays.js';
 

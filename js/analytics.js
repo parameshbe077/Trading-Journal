@@ -1,4 +1,4 @@
-import { calcTradePnl, calcTradePoints, calcRMultiple, parseNum, monthKey, formatDate } from './utils.js?v=17';
+import { calcTradePnl, calcTradePoints, calcRMultiple, parseNum, monthKey, formatDate } from './utils.js?v=19';
 
 export function getTradesForDate(trades, date) {
   return trades.filter(t => t.date === date);
