@@ -1,11 +1,11 @@
-import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=19';
+import { loadState, saveState, exportData, importData, clearState, setStorageUser, clearStorageUser, setSaveErrorHandler } from './storage.js?v=20';
 import { renderNav, renderPage, initChartsForPage, tradeFormHtml, parseTradeForm, bindTradePoints, cashFormHtml, parseCashForm, NAV_ITEMS } from './views.js?v=43';
 import { uid, todayISO, defaultState, initDateInputs, formatCurrency, calcTradePnl, calcTradePoints } from './utils.js?v=19';
 import { getAvailableBalance, getDailyPnl } from './analytics.js?v=19';
 import {
   watchAuth, signOutUser, authScreenHtml, verifyEmailScreenHtml, forgotPasswordHtml,
   bindAuthScreen, bindVerifyScreen, bindForgotPasswordScreen, needsEmailVerification, getCurrentUser,
-} from './auth.js';
+} from './auth.js?v=2';
 
 class App {
   constructor() {

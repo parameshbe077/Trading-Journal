@@ -8,7 +8,7 @@ import {
   signInWithPopup,
   signOut,
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-import { auth } from './firebase.js';
+import { auth } from './firebase.js?v=2';
 
 const googleProvider = new GoogleAuthProvider();
 
@@ -85,7 +85,7 @@ export function authErrorMessage(err, mode = 'signin') {
     'auth/popup-closed-by-user': 'Sign-in popup was closed.',
     'auth/too-many-requests': 'Too many attempts. Try again later.',
   };
-  return map[code] ?? err?.message ?? 'Authentication failed.';
+  return map[code] ?? 'Authentication failed.';
 }
 
 export function authScreenHtml() {
@@ -106,7 +106,7 @@ export function authScreenHtml() {
         <button type="button" class="auth-tab" data-auth-tab="signup">Sign Up</button>
       </div>
 
-      <form id="auth-form" class="auth-form">
+      <form id="auth-form" class="auth-form" method="post" action="#">
         <div class="form-group">
           <label for="auth-email">Email</label>
           <input type="email" id="auth-email" autocomplete="email" required placeholder="you@example.com" />
@@ -157,7 +157,7 @@ export function forgotPasswordHtml() {
         </div>
       </div>
 
-      <form id="forgot-form" class="auth-form">
+      <form id="forgot-form" class="auth-form" method="post" action="#">
         <div class="form-group">
           <label for="forgot-email">Email</label>
           <input type="email" id="forgot-email" autocomplete="email" required placeholder="you@example.com" />
@@ -259,7 +259,8 @@ export function bindAuthScreen(root, { onError, onSignUpSuccess, onForgotPasswor
     submitBtn.disabled = true;
     googleBtn.disabled = true;
     try {
-      const result = await fn();
+      await fn();
+      passwordInput.value = '';
       if (mode === 'signup') onSignUpSuccess?.();
     } catch (err) {
       showError(authErrorMessage(err, mode));

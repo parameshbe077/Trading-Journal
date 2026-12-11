@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
-import { db } from './firebase.js';
+import { db } from './firebase.js?v=2';
 import { defaultState } from './utils.js?v=19';
 
 const LEGACY_KEY = 'tradevault_journal';
@@ -86,7 +86,6 @@ export async function loadState(uid) {
       return state;
     }
   } catch (err) {
-    console.error('Firestore load failed:', err);
     const cached = readLocalCache(uid);
     if (cached) return cached;
     throw new Error(firestoreErrorMessage(err));
@@ -125,15 +124,22 @@ export function saveState(state) {
   }, 600);
 }
 
+function journalDocument(state) {
+  return {
+    version: state.version ?? 1,
+    settings: state.settings ?? {},
+    rules: state.rules ?? [],
+    trades: state.trades ?? [],
+    dailyLogs: state.dailyLogs ?? [],
+    transfers: state.transfers ?? [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 async function flushSave(uid, state) {
   try {
-    await setDoc(journalRef(uid), {
-      ...state,
-      updatedAt: new Date().toISOString(),
-    });
-    console.info('Saved to Firestore: journals/', uid);
+    await setDoc(journalRef(uid), journalDocument(state));
   } catch (err) {
-    console.error('Firestore save failed:', err);
     onSaveError?.(firestoreErrorMessage(err));
     throw err;
   }
@@ -148,8 +154,8 @@ export async function clearState(uid) {
   localStorage.removeItem(LEGACY_KEY);
   try {
     await deleteDoc(journalRef(uid));
-  } catch (err) {
-    console.warn('Firestore delete failed:', err);
+  } catch {
+    // The cloud copy stays until the next successful delete. Local data is already gone.
   }
 }
 

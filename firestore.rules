@@ -1,10 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /journals/{userId} {
-      allow read, write: if request.auth != null
+    function isOwner(userId) {
+      return request.auth != null
         && request.auth.uid == userId
         && request.auth.token.email_verified == true;
+    }
+
+    function journalShape() {
+      return request.resource.data.keys().hasOnly([
+        'version', 'settings', 'rules', 'trades', 'dailyLogs', 'transfers', 'updatedAt'
+      ]);
+    }
+
+    match /journals/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && journalShape();
+      allow delete: if isOwner(userId);
     }
   }
 }
